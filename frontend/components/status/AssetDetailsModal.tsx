@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faInfo, faShareNodes, faTimes } from '@fortawesome/free-solid-svg-icons';
 import type { AssetNetwork, AssetSetting } from '../../lib/api';
 import type { UpdateLogWithPin } from '../../lib/contracts';
-import { renderStatusLines, STATUS_SYMBOLS, formatStakingInterest } from './StatusRenderer';
+import { renderStatusLines, STATUS_SYMBOLS, formatMarginLeverage, formatStakingInterest } from './StatusRenderer';
 
 interface AssetDetailsModalProps {
   asset: AssetSetting;
@@ -43,10 +43,6 @@ const formatAssetSettingValue = (key: keyof AssetSetting, value: AssetSetting[ke
   if (key === 'stakeable' && typeof value === 'number') {
     const formatted = formatStakingInterest(value);
     return formatted ?? STATUS_SYMBOLS.false;
-  }
-
-  if (key === 'margin' && typeof value === 'number') {
-    return value > 0 ? `x${value}` : STATUS_SYMBOLS.false;
   }
 
   if (BOOLEAN_SETTING_KEYS.includes(key)) {
@@ -333,7 +329,11 @@ export default function AssetDetailsModal({
                     className={`p-2 text-center ${index < rowItems.length - 1 ? 'border-r border-roadmap-border/60' : ''}`}
                   >
                     <div className="text-[11px] uppercase tracking-wide text-platinum-gray">{label}</div>
-                    <div className="text-sm text-white mt-1">{formatAssetSettingValue(key, asset[key])}</div>
+                    <div className="text-sm text-white mt-1">
+                      {key === 'margin'
+                        ? formatMarginLeverage(asset.margin, asset.short_margin) ?? STATUS_SYMBOLS.false
+                        : formatAssetSettingValue(key, asset[key])}
+                    </div>
                   </div>
                 ))}
               </div>

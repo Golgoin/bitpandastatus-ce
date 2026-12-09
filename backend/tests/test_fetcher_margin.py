@@ -137,15 +137,121 @@ def test_select_margin_poll_assets_bounds_known_and_discovery_independently(monk
     assert BitpandaFetcher._select_margin_poll_assets(rows, now)[-1]["pid"] == "unknown-failed"
 
 
-@pytest.mark.parametrize("status, code, expected", [
-    (422, "margin_asset_not_supported", PUBLIC_ASSET_UNSUPPORTED),
-    (404, "margin_asset_not_found", PUBLIC_ASSET_UNSUPPORTED),
-    (404, "crypto_asset_not_found", None),
-    (422, "unsupported_direction", None),
-    (401, "margin_asset_not_supported", None),
+@pytest.mark.asyncio
+async def test_short_margin_probes_then_automatically_polls_on_rollout(fetcher, monkeypatch):
+    db = fetcher_module.Database
+    db.get_margin_poll_candidates.return_value = [
+        asset("other", "OTHER") | {"max_short_leverage": None},
+        asset(BTC, "BTC", 10) | {"max_short_leverage": None},
+        asset(ETH, "ETH") | {"max_short_leverage": None},
+    ]
+    monotonic = Mock(return_value=1000)
+    monkeypatch.setattr(fetcher_module, "time", SimpleNamespace(
+        monotonic=monotonic, perf_counter=fetcher_module.time.perf_counter,
+    ))
+    release = False
+
+    async def lookup(method, url, job, **kwargs):
+        assert (method, url, job) == ("GET", fetcher.MARGIN_URL, "margin_short")
+        assert kwargs["headers"] == {"x-api-key": "test-key"}
+        assert kwargs["params"]["direction"] == "SHORT"
+        assert kwargs["public_read"] is True
+        pid = kwargs["params"]["margin_asset_id"]
+        if not release:
+            assert pid == BTC  # Try the canary, not the whole catalog.
+            return fetcher_module.SHORT_MARGIN_UNAVAILABLE
+        return {
+            BTC: leverage_payload(BTC, [2, 5, 3]),
+            ETH: leverage_payload(ETH, [1.5, 2.5]),
+            "other": PUBLIC_ASSET_UNSUPPORTED,
+        }[pid]
+
+    fetcher._request_json = AsyncMock(side_effect=lookup)
+    await fetcher.fetch_margin_short()
+    fetcher._request_json.assert_awaited_once()
+    db.record_margin_poll_attempts.assert_not_called()
+    db.upsert_assets_batch.assert_not_called()
+    db.update_fetcher_status.assert_not_called()
+    fetcher._notify_fetcher_error.assert_not_called()
+
+    release = True
+    monotonic.return_value += fetcher_module.SHORT_MARGIN_PROBE_INTERVAL_SECONDS - 1
+    await fetcher.fetch_margin_short()
+    fetcher._request_json.assert_awaited_once()
+
+    monotonic.return_value += 1
+    await fetcher.fetch_margin_short()
+    assert fetcher._request_json.await_count == 4
+    db.get_margin_poll_candidates.assert_called_with(short=True)
+    assert db.record_margin_poll_attempts.call_args.kwargs == {"conn": "transaction-connection", "short": True}
+    assert {row["pid"]: row["updates"] for row in db.upsert_assets_batch.call_args.args[0]} == {
+        BTC: {"max_short_leverage": 5},
+        ETH: {"max_short_leverage": 2.5},
+        "other": {"max_short_leverage": 0},
+    }
+    db.update_fetcher_status.assert_called_once_with("margin_short", conn="transaction-connection")
+    db.enqueue_notifications_batch.assert_not_called()
+
+
+@pytest.mark.parametrize("payload", [
+    fetcher_module.SHORT_MARGIN_UNAVAILABLE, None, {"data": {"leverage_multipliers": [3]}},
 ])
 @pytest.mark.asyncio
-async def test_request_json_only_recognizes_expected_asset_error_codes(fetcher, status, code, expected):
+async def test_short_margin_does_not_clear_last_good_value_on_failure(fetcher, payload):
+    db = fetcher_module.Database
+    previous = datetime.now(timezone.utc) - timedelta(minutes=20)
+    db.get_margin_poll_candidates.return_value = [asset(BTC, "BTC", 10, previous) | {"max_short_leverage": 5}]
+    fetcher._request_json = AsyncMock(return_value=payload)
+
+    await fetcher.fetch_margin_short()
+
+    db.upsert_assets_batch.assert_not_called()
+    db.enqueue_notifications_batch.assert_not_called()
+    db.update_fetcher_status.assert_not_called()
+    fetcher._notify_fetcher_error.assert_not_called()
+
+
+@pytest.mark.parametrize("payload, maximum", [
+    (leverage_payload(BTC, [2.5, 4.5]), 4.5), (leverage_payload(BTC, []), 0), (PUBLIC_ASSET_UNSUPPORTED, 0),
+])
+@pytest.mark.asyncio
+async def test_short_margin_change_has_its_own_update_and_notification(fetcher, payload, maximum):
+    db = fetcher_module.Database
+    previous = datetime.now(timezone.utc) - timedelta(minutes=20)
+    db.get_margin_poll_candidates.return_value = [asset(BTC, "BTC", 10, previous) | {"max_short_leverage": 5}]
+    fetcher._request_json = AsyncMock(return_value=payload)
+
+    await fetcher.fetch_margin_short()
+
+    assert db.upsert_assets_batch.call_args.args[0] == [{"pid": BTC, "updates": {"max_short_leverage": maximum}}]
+    assert db.store_updates_batch.call_args.args[0][0]["new_status"] == {"short_margin": maximum}
+    assert db.enqueue_notifications_batch.call_args.args[0][0]["new_status"] == {
+        "short_margin": {"old": 5, "new": maximum},
+    }
+
+
+@pytest.mark.asyncio
+async def test_short_margin_can_be_disabled_without_disabling_long(fetcher, monkeypatch):
+    monkeypatch.setattr(fetcher_module.config.fetchers, "margin_short", False)
+    fetcher._request_json = AsyncMock()
+
+    await fetcher.fetch_margin_short()
+
+    fetcher._request_json.assert_not_called()
+    fetcher_module.Database.get_margin_poll_candidates.assert_not_called()
+
+
+@pytest.mark.parametrize("status, code, short, expected", [
+    (422, "margin_asset_not_supported", False, PUBLIC_ASSET_UNSUPPORTED),
+    (404, "margin_asset_not_found", False, PUBLIC_ASSET_UNSUPPORTED),
+    (404, "crypto_asset_not_found", False, None),
+    (422, "margin_short_not_supported", False, None),
+    (401, "margin_asset_not_supported", False, None),
+    (422, "margin_short_not_supported", True, fetcher_module.SHORT_MARGIN_UNAVAILABLE),
+    (422, "margin_asset_not_supported", True, PUBLIC_ASSET_UNSUPPORTED),
+])
+@pytest.mark.asyncio
+async def test_request_json_only_recognizes_expected_asset_error_codes(fetcher, status, code, short, expected):
     class Response:
         async def __aenter__(self):
             return self
@@ -161,7 +267,8 @@ async def test_request_json_only_recognizes_expected_asset_error_codes(fetcher, 
     session = SimpleNamespace(request=Mock(return_value=response))
     result = await fetcher._request_json(
         "GET", fetcher.MARGIN_URL, "margin", request_session=session,
-        expected_asset_errors=fetcher_module.MARGIN_UNSUPPORTED_ERRORS, report_result=False,
+        expected_asset_errors=(fetcher_module.SHORT_MARGIN_EXPECTED_ERRORS if short else fetcher_module.MARGIN_UNSUPPORTED_ERRORS),
+        report_result=False,
     )
     assert result is expected
     session.request.assert_called_once()

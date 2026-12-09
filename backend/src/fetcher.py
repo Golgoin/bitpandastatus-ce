@@ -37,9 +37,19 @@ MARGIN_ACTIVE_REFRESH_SECONDS = 15 * 60
 MARGIN_DISCOVERY_REFRESH_SECONDS = 24 * 60 * 60
 MARGIN_ACTIVE_BATCH_SIZE = 100  # Per minute
 MARGIN_DISCOVERY_BATCH_SIZE = 10  # Per minute
+SHORT_MARGIN_ACTIVE_BATCH_SIZE = 30
+SHORT_MARGIN_PROBE_INTERVAL_SECONDS = 5 * 60
 PUBLIC_ASSET_UNSUPPORTED = object()
-MARGIN_UNSUPPORTED_ERRORS = {404: "margin_asset_not_found", 422: "margin_asset_not_supported"}
-NETWORKS_UNSUPPORTED_ERRORS = {404: "crypto_asset_not_found"}
+SHORT_MARGIN_UNAVAILABLE = object()
+MARGIN_UNSUPPORTED_ERRORS = {
+    (404, "margin_asset_not_found"): PUBLIC_ASSET_UNSUPPORTED,
+    (422, "margin_asset_not_supported"): PUBLIC_ASSET_UNSUPPORTED,
+}
+SHORT_MARGIN_EXPECTED_ERRORS = {
+    **MARGIN_UNSUPPORTED_ERRORS,
+    (422, "margin_short_not_supported"): SHORT_MARGIN_UNAVAILABLE,
+}
+NETWORKS_UNSUPPORTED_ERRORS = {(404, "crypto_asset_not_found"): PUBLIC_ASSET_UNSUPPORTED}
 NETWORK_AMOUNT_FIELDS = {
     "free_deposit_min_threshold": "min_fee_free_deposit_amount",
     "wallet_deposit_fee": "deposit_fee",
@@ -84,6 +94,8 @@ class BitpandaFetcher:
         self._fetcher_alert_state = {}
         self._public_asset_pace_lock = asyncio.Lock()
         self._next_public_asset_request = 0.0
+        self._short_margin_ready = False
+        self._short_margin_retry_at = 0.0
 
         self.SETTINGS_URL = "https://api.bitpanda.com/v1/assets/settings"
         self.EARN_CONFIGS_URL = "https://api.public.bitpanda.com/v1/earn/configs"
@@ -115,6 +127,7 @@ class BitpandaFetcher:
             ("settings", self.fetch_settings, config.fetchers.settings, config.intervals.settings),
             ("staking", self.fetch_staking, config.fetchers.staking, config.intervals.staking),
             ("margin", self.fetch_margin, config.fetchers.margin, config.intervals.margin),
+            ("margin_short", self.fetch_margin_short, config.fetchers.margin and config.fetchers.margin_short, config.intervals.margin),
             ("fusion", self.fetch_fusion, config.fetchers.fusion_api, config.intervals.fusion),
             ("broker_assets", self.fetch_broker_assets, config.fetchers.broker_assets, config.intervals.broker_assets),
             ("networks", self.fetch_networks, config.fetchers.networks, config.intervals.networks),
@@ -278,11 +291,12 @@ class BitpandaFetcher:
                         return payload
 
                     response_text = await resp.text()
-                    expected_code = (expected_asset_errors or {}).get(resp.status)
-                    if expected_code:
+                    if expected_asset_errors:
                         try:
-                            if json.loads(response_text)["error"]["code"] == expected_code:
-                                return PUBLIC_ASSET_UNSUPPORTED
+                            code = json.loads(response_text)["error"]["code"]
+                            result = expected_asset_errors.get((resp.status, code))
+                            if result is not None:
+                                return result
                         except (ValueError, TypeError, KeyError):
                             pass
                     retryable = resp.status == 429 or resp.status >= 500
@@ -355,7 +369,7 @@ class BitpandaFetcher:
         return None
 
     async def _public_asset_snapshots(
-        self, pids, url, fetcher_name, params_for_pid, expected_errors, *, allow_partial=False,
+        self, pids, url, fetcher_name, params_for_pid, expected_errors, *, allow_partial=False, probe_first=False,
     ):
         if not self.broker_api_key:
             raise ValueError("BITPANDA_API_KEY is required")
@@ -377,8 +391,11 @@ class BitpandaFetcher:
             )
 
         # All request attempts share the rate limiter; also cap in-flight requests per job.
-        for offset in range(0, len(pids), PUBLIC_ASSET_CONCURRENCY):
-            batch = pids[offset:offset + PUBLIC_ASSET_CONCURRENCY]
+        offset = 0
+        while offset < len(pids):
+            batch_size = 1 if probe_first and offset == 0 else PUBLIC_ASSET_CONCURRENCY
+            batch = pids[offset:offset + batch_size]
+            offset += len(batch)
             results = await asyncio.gather(*(lookup(pid) for pid in batch), return_exceptions=True)
             for pid, payload in zip(batch, results):
                 if allow_partial and isinstance(payload, Exception):
@@ -681,10 +698,11 @@ class BitpandaFetcher:
             self._log_fetch_duration("staking", started_at, status)
 
     @staticmethod
-    def _select_margin_poll_assets(candidates, now):
+    def _select_margin_poll_assets(candidates, now, *, short=False):
         known, discovery = [], []
+        field = "max_short_leverage" if short else "max_leverage"
         for row in candidates:
-            active = bool(row["is_margin_enabled"] or (row["max_leverage"] or 0) > 0)
+            active = (row[field] or 0) > 0 or (not short and row["is_margin_enabled"])
             refresh_seconds = MARGIN_ACTIVE_REFRESH_SECONDS if active else MARGIN_DISCOVERY_REFRESH_SECONDS
             last_attempt = row["last_attempt_at"]
             # Retry failures sooner than a daily discovery refresh, but not each tick.
@@ -692,8 +710,8 @@ class BitpandaFetcher:
                 refresh_seconds = MARGIN_ACTIVE_REFRESH_SECONDS
             if last_attempt is None or (now - last_attempt).total_seconds() >= refresh_seconds:
                 (known if active else discovery).append(row)
-        # The database returns oldest attempts first, including never-checked assets.
-        return known[:MARGIN_ACTIVE_BATCH_SIZE] + discovery[:MARGIN_DISCOVERY_BATCH_SIZE]
+        active_batch_size = SHORT_MARGIN_ACTIVE_BATCH_SIZE if short else MARGIN_ACTIVE_BATCH_SIZE
+        return known[:active_batch_size] + discovery[:MARGIN_DISCOVERY_BATCH_SIZE]
 
     @staticmethod
     def _margin_max_leverage(pid, payload):
@@ -711,17 +729,33 @@ class BitpandaFetcher:
         return int(maximum) if maximum == int(maximum) else maximum
 
     async def fetch_margin(self):
-        if not config.fetchers.margin:
-            return
+        if config.fetchers.margin:
+            await self._fetch_margin()
 
+    async def fetch_margin_short(self):
+        if (config.fetchers.margin and config.fetchers.margin_short
+                and time.monotonic() >= self._short_margin_retry_at):
+            await self._fetch_margin(short=True)
+
+    async def _fetch_margin(self, *, short=False):
         started_at = time.perf_counter()
         status = "ok"
+        job = "margin_short" if short else "margin"
+        direction = "SHORT" if short else "LONG"
+        expected_errors = SHORT_MARGIN_EXPECTED_ERRORS if short else MARGIN_UNSUPPORTED_ERRORS
+        db_options = {"short": True} if short else {}
         try:
             now = datetime.now(timezone.utc)
-            candidates = Database.get_margin_poll_candidates()
+            candidates = Database.get_margin_poll_candidates(**db_options)
             if not candidates:
+                if short:  # Catalog may not have been populated yet.
+                    return
                 raise ValueError("No eligible assets in the database; run broker_assets first")
-            selected = self._select_margin_poll_assets(candidates, now)
+            probe_first = short and not self._short_margin_ready
+            if probe_first:
+                # Prefer known Early Access assets for the capability check.
+                candidates = sorted(candidates, key=lambda row: row["symbol"] not in ("BTC", "ETH"))
+            selected = self._select_margin_poll_assets(candidates, now, short=short)
             if not selected:
                 return
 
@@ -729,48 +763,68 @@ class BitpandaFetcher:
             all_changes, silent_updates, attempts = [], [], []
             failures = 0
             async for pid, payload in self._public_asset_snapshots(
-                list(db_state), self.MARGIN_URL, "margin",
-                lambda pid: {"margin_asset_id": pid, "direction": "LONG"},
-                MARGIN_UNSUPPORTED_ERRORS, allow_partial=True,
+                list(db_state), self.MARGIN_URL, job,
+                lambda pid: {"margin_asset_id": pid, "direction": direction},
+                expected_errors, allow_partial=True, probe_first=probe_first,
             ):
+                if payload is SHORT_MARGIN_UNAVAILABLE:
+                    self._short_margin_ready = False
+                    self._short_margin_retry_at = time.monotonic() + SHORT_MARGIN_PROBE_INTERVAL_SECONDS
+                    status = "unsupported"
+                    break
+
                 try:
                     maximum = self._margin_max_leverage(pid, payload)
                 except ValueError as exc:
                     failures += 1
                     attempts.append((pid, now, None))
-                    logger.warning("Margin lookup left previous values unchanged for %s: %s", pid, exc)
+                    logger.warning("%s lookup left previous values unchanged for %s: %s", job, pid, exc)
+                    if probe_first and not self._short_margin_ready:
+                        self._short_margin_retry_at = time.monotonic() + SHORT_MARGIN_PROBE_INTERVAL_SECONDS
+                        break
                     continue
 
-                # First observations replace legacy/stale values without raising a change alert.
+                if short:
+                    if payload is not PUBLIC_ASSET_UNSUPPORTED:
+                        self._short_margin_ready = True
+                    values = {"max_short_leverage": maximum}
+                else:
+                    values = {"is_margin_enabled": maximum > 0, "max_leverage": maximum}
+                # First successful observations are a silent baseline per asset and direction.
                 attempts.append((pid, now, now))
-                change = self._detect_changes(pid, {"is_margin_enabled": maximum > 0, "max_leverage": maximum}, db_state)
+                change = self._detect_changes(pid, values, db_state)
                 if change:
                     if db_state[pid]["last_success_at"] is None:
                         silent_updates.append({"pid": pid, "updates": change["changes"]})
                     else:
                         all_changes.append(change)
 
-            updates = self._build_change_payload(all_changes)
-            updates["asset_updates"].extend(silent_updates)
-            with Database.transaction() as conn:
-                Database.record_margin_poll_attempts(attempts, conn=conn)
-                self._persist_change_payload(updates, fetcher_name=None if failures else "margin", conn=conn)
+            if attempts:
+                updates = self._build_change_payload(all_changes)
+                updates["asset_updates"].extend(silent_updates)
+                with Database.transaction() as conn:
+                    Database.record_margin_poll_attempts(attempts, conn=conn, **db_options)
+                    fetcher_name = job if status == "ok" and not failures else None
+                    self._persist_change_payload(updates, fetcher_name=fetcher_name, conn=conn)
 
             logger.info(
-                "margin_poll checked=%s failed=%s baseline_updates=%s changes=%s",
-                len(attempts), failures, len(silent_updates), len(all_changes),
+                "%s_poll checked=%s failed=%s baseline_updates=%s changes=%s",
+                job, len(attempts), failures, len(silent_updates), len(all_changes),
             )
-            if failures:
+            if failures and status == "ok":
                 status = "partial" if failures < len(attempts) else "error"
-                self._notify_fetcher_error("margin", self.MARGIN_URL, "Some margin lookups failed; see fetcher log")
-            else:
-                self._notify_fetcher_recovered("margin", self.MARGIN_URL)
+            if not short:  # A separate, optional direction must not affect LONG health alerts.
+                if failures:
+                    self._notify_fetcher_error(job, self.MARGIN_URL, "Some margin lookups failed; see fetcher log")
+                else:
+                    self._notify_fetcher_recovered(job, self.MARGIN_URL)
         except Exception as e:
             status = "error"
-            logger.error(f"Error in fetch_margin: {e}")
-            self._notify_fetcher_error("margin", self.MARGIN_URL, str(e))
+            logger.error("Error in %s fetch: %s", job, e)
+            if not short:
+                self._notify_fetcher_error(job, self.MARGIN_URL, str(e))
         finally:
-            self._log_fetch_duration("margin", started_at, status)
+            self._log_fetch_duration(job, started_at, status)
 
     async def fetch_fusion(self):
         if not config.fetchers.fusion_api:
@@ -1189,6 +1243,7 @@ class BitpandaFetcher:
             "is_maintenance": "maintenance",
             "is_margin_enabled": "margin_enabled",
             "max_leverage": "margin",
+            "max_short_leverage": "short_margin",
             "staking_interest": "APY",
         }
 

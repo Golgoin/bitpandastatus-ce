@@ -118,7 +118,7 @@ The fetcher uses a mix of public and authenticated Bitpanda endpoints:
 - Authenticated (requires credentials):
   - `https://api.public.bitpanda.com/v1/assets` (asset discovery, availability, and buy/sell/deposit/withdraw status)
   - `https://api.public.bitpanda.com/v1/earn/configs` (staking)
-  - `https://api.public.bitpanda.com/v1/margin/leverage-multipliers` (per-asset LONG leverage)
+  - `https://api.public.bitpanda.com/v1/margin/leverage-multipliers` (per-asset LONG and, when supported, SHORT leverage)
   - `https://api.public.bitpanda.com/v1/crypto-networks` (per-asset crypto networks, statuses, fees, and limits)
   - `https://api.fusion.bitpanda.com/v1/pairs` (Fusion asset availability derived from active trading pairs; requires a Fusion API key with `Read` scope)
 
@@ -127,6 +127,7 @@ If you do not provide `BITPANDA_API_KEY`, disable `broker_assets`, `staking`, `m
 **Networks and margin are enabled.** Both jobs look up assets by UUID from the local Broker asset catalog. Run `broker_assets` first to populate it. Margin, networks, staking, and catalog reads share a limit of eight request starts per second, including retries, with a shared cooldown on HTTP 429. Bitpanda's documented ceiling is 50 read requests per second per user; other clients using the same account can still affect that budget.
 
 - **Margin** stores the highest allowed LONG leverage for the API key's user, preserving fractional maxima. It does not report global or close-only availability. The worker checks for due work every minute: up to 100 supported assets per tick (about every 15 minutes per asset) and up to 10 other assets per tick (about once daily). Per-asset timestamps survive restarts. Failed or malformed lookups leave the last good value intact; confirmed unsupported/not-found or a valid empty list clears it. The first successful observation per asset is silent; later support and maximum changes are grouped and queued for Telegram.
+- **Margin Shorts** (`fetchers.margin_short`, enabled by default when Margin is enabled) use the same endpoint and response schema, with `direction=SHORT`. Until the API key can read Shorts, the worker backs off for five minutes on `422 margin_short_not_supported`, without changing stored values or raising Long health alerts. When available, it polls crypto assets independently (up to 30 active and 10 discovery candidates per tick). The optional `max_short_leverage` in `/api/settings` reports the highest observed SHORT multiplier; `max_leverage` remains LONG. First observations are silent; later changes are identified as `short_margin` in the update feed and Telegram.
 - **Networks** use the endpoint's per-network statuses and the fees/minimums already exposed by our API. Existing network IDs and logos are retained when names match (ignoring case and whitespace); new names get stable IDs and no logo. Both `/api/settings` and the `/api/networks` endpoints expose the per-withdrawal and 24-hour caps (`max_withdrawal_amount`, `max_withdrawal_amount_24h`) and `is_default`. Cap strings are denominated in the asset itself: `"0"` means no cap. Unconfigured caps are omitted in `/api/settings` and returned as `null` by `/api/networks`. Other settings fields remain sparse.
 
 Use your own credentials and follow Bitpanda’s terms of service. Avoid sharing tokens in logs or configs.

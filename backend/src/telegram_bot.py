@@ -274,7 +274,7 @@ class TelegramBot:
             'buy_active', 'sell_active', 'available', 'withdraw_active',
             'deposit_active', 'stakeable', 'is_stakeable', 'maintenance',
             'is_maintenance', 'margin_enabled', 'is_margin_enabled', 'is_fusion_enabled',
-            'limit_order_enabled', 'margin', 'max_leverage', 'staking_interest', 'APY'
+            'limit_order_enabled', 'margin', 'max_leverage', 'short_margin', 'staking_interest', 'APY'
         ]
 
         if isinstance(status, dict) and any(k in status for k in asset_keys):
@@ -309,7 +309,7 @@ class TelegramBot:
                         return v
                     return f"{v}%"
 
-                if label == "Margin":
+                if label in ("Margin", "Short margin"):
                     icon = f"x{new_val}"
                 elif label == "APY":
                     icon = format_percent(new_val)
@@ -318,10 +318,10 @@ class TelegramBot:
                 else:
                     icon = "✅" if new_val else "❌"
 
-                if old_val is not None and label in ["APY", "Margin"]:
+                if old_val is not None:
                     if label == "APY":
                         icon = f"{format_percent(old_val)} → {format_percent(new_val)}"
-                    if label == "Margin":
+                    if label in ("Margin", "Short margin"):
                         icon = f"x{old_val} → x{new_val}"
 
                 lines.append(f"<b>{label}:</b> {icon}")

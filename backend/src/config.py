@@ -11,6 +11,7 @@ class FetcherConfig(BaseModel):
     settings: bool = False
     staking: bool = False
     margin: bool = False
+    margin_short: bool = True  # Opt out of automatic SHORT discovery while keeping LONG enabled.
     fusion_api: bool = False
     broker_assets: bool = False
     networks: bool = False

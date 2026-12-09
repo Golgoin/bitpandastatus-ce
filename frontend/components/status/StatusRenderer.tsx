@@ -44,6 +44,13 @@ const MAINTENANCE_SYMBOLS: Record<'true' | 'false', React.ReactNode> = {
 
 const stakingInterestFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
+export const formatMarginLeverage = (long: number, short?: number) => {
+  if (short !== undefined && short > 0) {
+    return long > 0 ? `Long x${long} · Short x${short}` : `Short x${short}`;
+  }
+  return long > 0 ? `x${long}` : null;
+};
+
 export const formatStakingInterest = (value: number) => {
   if (!Number.isFinite(value) || value <= 0) return null;
   return `${stakingInterestFormatter.format(value)}%`;
@@ -95,7 +102,9 @@ export const renderStatusLines = (status: UpdateStatus) => {
 
   return status.map((line, index) => {
     const isMaintenanceLine = line.key.toLowerCase().includes('maintenance');
-    const valueNode = renderStatusValue(line.value, isMaintenanceLine, line.omitKey && typeof line.value === 'string');
+    const valueNode = line.key === 'short_margin' && typeof line.value === 'number'
+      ? `x${line.value}`
+      : renderStatusValue(line.value, isMaintenanceLine, line.omitKey && typeof line.value === 'string');
     if (valueNode === null) return null;
     const label = line.omitKey ? '' : `${formatStatusText(line.key, true)}: `;
 

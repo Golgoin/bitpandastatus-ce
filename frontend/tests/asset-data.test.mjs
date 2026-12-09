@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { encodeAssetSettings, decodeAssetSettings } from '../lib/asset-transport.ts';
 
 const feeds = {
   '/settings': [{ pid: 'fixture', name: 'Fixture Asset', symbol: 'FXT' }],
@@ -7,7 +8,7 @@ const feeds = {
   '/new': { data: [{ pid: 'fixture' }] },
 };
 
-async function setup(t) {
+async function setup(t, fixture = feeds) {
   const urls = {
     STATUS_API_SETTINGS_URL: 'https://fixture.invalid/settings',
     STATUS_API_UPDATES_URL: 'https://fixture.invalid/updates',
@@ -35,11 +36,30 @@ async function setup(t) {
     const { pathname } = new URL(url);
     calls.push(pathname);
     if (failures.has(pathname)) return new Response(null, { status: 503 });
-    return Response.json(feeds[pathname]);
+    return Response.json(fixture[pathname]);
   });
 
   return { getAssetData, failures, calls, advance: (ms) => { now += ms; } };
 }
+
+test('long and short leverage survive normalization and the SSR transport', async (t) => {
+  const { getAssetData } = await setup(t, {
+    ...feeds,
+    '/settings': [
+      { pid: 'both', max_leverage: 10, max_short_leverage: 2.5 },
+      { pid: 'short-only', max_short_leverage: 5 },
+      { pid: 'long-only', max_leverage: 3 },
+      { pid: 'not-shortable', max_short_leverage: 0 },
+    ],
+  });
+  const { settings } = await getAssetData();
+  const encoded = encodeAssetSettings(settings);
+  assert.deepEqual(encoded.map(tuple => tuple.length), [11, 11, 10, 10]);
+  assert.deepEqual(decodeAssetSettings(encoded), settings);
+  assert.deepEqual(settings.map(asset => [asset.margin, asset.short_margin]), [
+    [10, 2.5], [0, 5], [3, undefined], [0, undefined],
+  ]);
+});
 
 test('new-assets failure does not hide assets or updates', async (t) => {
   const { getAssetData, failures } = await setup(t);

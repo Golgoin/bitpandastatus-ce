@@ -225,6 +225,7 @@ class AssetSettings(BaseModel):
     is_stakeable: Optional[bool] = None
     staking_interest: Optional[float] = None
     max_leverage: Optional[int | float] = None
+    max_short_leverage: Optional[int | float] = None
     is_fusion_enabled: Optional[bool] = None
     networks: Optional[List[SettingsNetworkItem]] = None
 
@@ -322,13 +323,14 @@ async def get_settings():
             if staking_interest > 0:
                 item["staking_interest"] = staking_interest
 
-            try:
-                max_leverage = Decimal(str(row.get("max_leverage") or 0))
-            except InvalidOperation:
-                max_leverage = Decimal(0)
-            if max_leverage.is_finite() and max_leverage > 0:
-                integer = int(max_leverage)
-                item["max_leverage"] = integer if max_leverage == integer else float(max_leverage)
+            for field in ("max_leverage", "max_short_leverage"):
+                try:
+                    maximum = Decimal(str(row.get(field) or 0))
+                except InvalidOperation:
+                    continue
+                if maximum.is_finite() and maximum > 0:
+                    integer = int(maximum)
+                    item[field] = integer if maximum == integer else float(maximum)
 
             network_rows = networks_map.get(row["pid"]) or []
             if network_rows:

@@ -11,6 +11,7 @@ export type AssetSettingTransport = [
   margin: number,
   networks: AssetNetwork[],
   isNew: boolean,
+  shortMargin?: number,
 ];
 
 const WITHDRAW_ACTIVE = 1 << 0;
@@ -33,7 +34,7 @@ export const encodeAssetSettings = (settings: AssetSetting[]): AssetSettingTrans
     if (asset.fusion) flags |= FUSION;
     if (asset.maintenance) flags |= MAINTENANCE;
 
-    return [
+    const transport: AssetSettingTransport = [
       asset.pid,
       asset.name,
       asset.symbol,
@@ -45,6 +46,8 @@ export const encodeAssetSettings = (settings: AssetSetting[]): AssetSettingTrans
       asset.networks,
       Boolean(asset.isNew),
     ];
+    if (asset.short_margin !== undefined) transport.push(asset.short_margin);
+    return transport;
   })
 );
 
@@ -61,6 +64,7 @@ export const decodeAssetSettings = (settings: AssetSettingTransport[]): AssetSet
       margin,
       networks,
       isNew,
+      shortMargin,
     ] = asset;
 
     return {
@@ -78,6 +82,7 @@ export const decodeAssetSettings = (settings: AssetSettingTransport[]): AssetSet
       fusion: Boolean(flags & FUSION),
       maintenance: Boolean(flags & MAINTENANCE),
       margin,
+      ...(shortMargin !== undefined ? { short_margin: shortMargin } : {}),
       networks,
       isNew,
     };

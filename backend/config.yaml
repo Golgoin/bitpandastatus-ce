@@ -2,6 +2,7 @@ fetchers:
   settings: true
   staking: true
   margin: true
+  margin_short: true
   fusion_api: true
   broker_assets: true
   networks: true
