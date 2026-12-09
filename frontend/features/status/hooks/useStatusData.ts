@@ -39,7 +39,7 @@ export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataP
       if (filters.newAssets && !asset.isNew) return false;
       if (filters.fusion && !asset.fusion) return false;
       if (filters.limitOrder && !asset.limit_order) return false;
-      if (filters.margin && (!asset.margin || asset.margin <= 0)) return false;
+      if (filters.margin && asset.margin <= 0 && (asset.short_margin ?? 0) <= 0) return false;
 
       return true;
     });

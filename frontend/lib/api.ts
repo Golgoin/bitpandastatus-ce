@@ -33,6 +33,7 @@ export interface AssetSetting {
   fusion: boolean | null;
   maintenance: boolean | null;
   margin: number;
+  short_margin?: number;
   networks: AssetNetwork[];
   isNew?: boolean;
 }
@@ -81,6 +82,7 @@ interface RawSetting {
   is_fusion_enabled?: boolean | null;
   is_maintenance?: boolean | null;
   max_leverage?: number | null;
+  max_short_leverage?: number | null;
   networks?: RawAssetNetwork[];
 }
 
@@ -172,7 +174,8 @@ const normalizeNewStatus = (rawStatus: unknown): UpdateStatus => {
     'fusion',
     'limit_order',
     'maintenance',
-    'margin'
+    'margin',
+    'short_margin',
   ];
 
   const lines: UpdateStatusLine[] = [];
@@ -392,6 +395,9 @@ async function fetchAssetData(): Promise<AssetData> {
       fusion: setting.is_fusion_enabled ?? false,
       maintenance: setting.is_maintenance ?? false,
       margin: setting.max_leverage ?? 0,
+      ...(typeof setting.max_short_leverage === 'number' && setting.max_short_leverage > 0
+        ? { short_margin: setting.max_short_leverage }
+        : {}),
       networks: normalizeAssetNetworks(setting.networks),
       isNew: newPids.has(setting.pid),
     };

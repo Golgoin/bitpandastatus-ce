@@ -252,7 +252,8 @@ class Database:
             """,
             """
             ALTER TABLE IF EXISTS assets
-            ADD COLUMN IF NOT EXISTS isin TEXT;
+            ADD COLUMN IF NOT EXISTS isin TEXT,
+            ADD COLUMN IF NOT EXISTS max_short_leverage NUMERIC;
             """,
             """
             DO $$
@@ -268,6 +269,13 @@ class Database:
             """,
             """
             CREATE TABLE IF NOT EXISTS margin_asset_checks (
+                pid TEXT PRIMARY KEY REFERENCES assets(pid) ON DELETE CASCADE,
+                last_attempt_at TIMESTAMPTZ NOT NULL,
+                last_success_at TIMESTAMPTZ
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS margin_short_asset_checks (
                 pid TEXT PRIMARY KEY REFERENCES assets(pid) ON DELETE CASCADE,
                 last_attempt_at TIMESTAMPTZ NOT NULL,
                 last_success_at TIMESTAMPTZ
@@ -664,15 +672,24 @@ class Database:
 
     @classmethod
     @timed_db_operation("get_margin_poll_candidates", "read")
-    def get_margin_poll_candidates(cls):
-        sql = """
-            SELECT a.pid, a.name, a.symbol, a.is_margin_enabled, a.max_leverage,
-                   m.last_attempt_at, m.last_success_at
+    def get_margin_poll_candidates(cls, *, short=False):
+        if short:
+            table = "margin_short_asset_checks"
+            fields = "a.max_short_leverage"
+            active_filter = "a.max_short_leverage > 0"
+            equities = ""
+        else:
+            table = "margin_asset_checks"
+            fields = "a.is_margin_enabled, a.max_leverage"
+            active_filter = "a.is_margin_enabled OR a.max_leverage > 0"
+            equities = "OR (a.asset_type = 'equity' AND a.asset_group IN ('stock', 'etf', 'etc'))"
+        sql = f"""
+            SELECT a.pid, a.name, a.symbol, {fields}, m.last_attempt_at, m.last_success_at
             FROM assets a
-            LEFT JOIN margin_asset_checks m ON m.pid = a.pid
-            WHERE a.is_margin_enabled OR a.max_leverage > 0
+            LEFT JOIN {table} m ON m.pid = a.pid
+            WHERE {active_filter}
                OR LOWER(a.asset_type) LIKE '%crypto%' OR LOWER(a.asset_group) LIKE '%crypto%'
-               OR (a.asset_type = 'equity' AND a.asset_group IN ('stock', 'etf', 'etc'))
+               {equities}
             ORDER BY m.last_attempt_at ASC NULLS FIRST, a.pid
         """
         with cls.get_conn() as conn:
@@ -682,16 +699,17 @@ class Database:
 
     @classmethod
     @timed_db_operation("record_margin_poll_attempts", "write")
-    def record_margin_poll_attempts(cls, attempts, *, conn):
+    def record_margin_poll_attempts(cls, attempts, *, conn, short=False):
         if not attempts:
             return
+        table = "margin_short_asset_checks" if short else "margin_asset_checks"
         with conn.cursor() as cur:
-            execute_values(cur, """
-                INSERT INTO margin_asset_checks (pid, last_attempt_at, last_success_at)
+            execute_values(cur, f"""
+                INSERT INTO {table} (pid, last_attempt_at, last_success_at)
                 VALUES %s
                 ON CONFLICT (pid) DO UPDATE SET
                     last_attempt_at = EXCLUDED.last_attempt_at,
-                    last_success_at = COALESCE(EXCLUDED.last_success_at, margin_asset_checks.last_success_at)
+                    last_success_at = COALESCE(EXCLUDED.last_success_at, {table}.last_success_at)
             """, attempts)
 
     @classmethod

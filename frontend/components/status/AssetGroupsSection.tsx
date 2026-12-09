@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowDown, faArrowUp, faChevronUp } from '@fortawesome/free-solid-svg-icons';
 import type { AssetSetting } from '../../lib/api';
 import type { GroupedAssets } from '../../features/status/hooks/useStatusData';
-import { formatStakingInterest, STATUS_SYMBOLS } from './StatusRenderer';
+import { formatMarginLeverage, formatStakingInterest, STATUS_SYMBOLS } from './StatusRenderer';
 
 interface AssetGroupsSectionProps {
   groupedAssets: GroupedAssets;
@@ -69,6 +69,7 @@ export default function AssetGroupsSection({
                   <tbody className="divide-y divide-roadmap-border/50">
                     {visibleAssets.map(asset => {
                       const stakingInterestLabel = formatStakingInterest(asset.stakeable);
+                      const marginLabel = formatMarginLeverage(asset.margin, asset.short_margin);
 
                       return (
                         <tr
@@ -85,7 +86,7 @@ export default function AssetGroupsSection({
                         >
                           <td className="px-1 pl-2 py-1 wrap-anywhere font-medium text-xs sm:text-sm text-white">
                             {asset.name}
-                            {asset.margin > 0 && <span className="ml-2 text-orange-400 text-xs font-bold">x{asset.margin}</span>}
+                            {marginLabel && <span className="ml-2 text-orange-400 text-xs font-bold">{marginLabel}</span>}
                             {stakingInterestLabel && <span className="ml-2 text-sky-300 text-xs font-semibold tabular-nums">{stakingInterestLabel}</span>}
                             {asset.maintenance && <span className="ml-2" title="Maintenance">🚧</span>}
                             {asset.isNew && <span className="ml-2 text-xs bg-blue-600 text-white px-1 rounded">NEW</span>}
