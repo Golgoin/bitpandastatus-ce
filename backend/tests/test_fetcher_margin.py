@@ -83,7 +83,7 @@ async def test_silent_initial_values_and_alerts_for_real_changes(fetcher):
         "BTC (BTC)": {"margin": {"old": 10, "new": 2.5}},
         "ETH (ETH)": {"margin_enabled": {"old": True, "new": False}, "margin": {"old": 5, "new": 0}},
     }
-    assert all(attempt is not None and check == attempt for _, attempt, check in db.record_margin_poll_attempts.call_args.args[0])
+    assert all(attempt is not None and check == attempt for _, attempt, check, _ in db.record_margin_poll_attempts.call_args.args[0])
     db.update_fetcher_status.assert_called_once_with("margin", conn="transaction-connection")
     fetcher._notify_fetcher_error.assert_not_called()
 
@@ -98,7 +98,7 @@ async def test_margin_keeps_previous_value_for_failed_lookup(fetcher, response):
     assert db.upsert_assets_batch.call_args.args[0] == [
         {"pid": NVDA, "updates": {"is_margin_enabled": True, "max_leverage": 20}},
     ]
-    attempts = {pid: checked for pid, _, checked in db.record_margin_poll_attempts.call_args.args[0]}
+    attempts = {pid: checked for pid, _, checked, _ in db.record_margin_poll_attempts.call_args.args[0]}
     assert attempts[ETH] is None and attempts[BTC] is not None and attempts[NVDA] is not None
     db.enqueue_notifications_batch.assert_not_called()
     db.update_fetcher_status.assert_not_called()
@@ -108,14 +108,46 @@ async def test_margin_keeps_previous_value_for_failed_lookup(fetcher, response):
 @pytest.mark.asyncio
 async def test_alerts_when_discovery_finds_new_support_after_baseline(fetcher):
     db = fetcher_module.Database
-    db.get_margin_poll_candidates.return_value = [asset(NVDA, "NVDA", 0, datetime.now(timezone.utc) - timedelta(days=1))]
+    db.get_margin_poll_candidates.return_value = [asset(NVDA, "NVDA", 0, datetime.now(timezone.utc) - timedelta(minutes=16)) | {"rechecks_left": 2}]
     fetcher._request_json = AsyncMock(return_value=leverage_payload(NVDA, [1.5]))
     await fetcher.fetch_margin()
+    assert db.record_margin_poll_attempts.call_args.args[0][0][3] == 0
     notifications = db.enqueue_notifications_batch.call_args.args[0]
     assert notifications[0]["new_status"] == {
         "margin_enabled": {"old": False, "new": True},
         "margin": {"old": 0, "new": 1.5},
     }
+
+
+@pytest.mark.parametrize("short", [False, True])
+@pytest.mark.asyncio
+async def test_two_successful_rechecks_after_margin_loss(fetcher, short):
+    db = fetcher_module.Database
+    now = datetime.now(timezone.utc)
+    field = "max_short_leverage" if short else "max_leverage"
+    row = asset(BTC, "BTC", 10, now - timedelta(minutes=16)) | {"max_short_leverage": 10}
+    db.get_margin_poll_candidates.return_value = [row]
+    fetcher._short_margin_ready = True
+    for response, expected in [
+        (PUBLIC_ASSET_UNSUPPORTED, 2), (None, 2),
+        (leverage_payload(BTC, []), 1), (PUBLIC_ASSET_UNSUPPORTED, 0),
+    ]:
+        fetcher._request_json = AsyncMock(return_value=response)
+        await fetcher._fetch_margin(short=short)
+        fetcher._request_json.assert_awaited_once()
+        (_, attempted, success, left), = db.record_margin_poll_attempts.call_args.args[0]
+        assert left == expected
+        row.update(rechecks_left=left, last_attempt_at=attempted, last_success_at=success or row["last_success_at"])
+        row[field] = 0
+        if not short:
+            row["is_margin_enabled"] = False
+        select = fetcher._select_margin_poll_assets
+        assert not select([row], attempted + timedelta(minutes=14), short=short)
+        assert bool(select([row], attempted + timedelta(minutes=15), short=short)) == bool(left)
+        row["last_attempt_at"] -= timedelta(minutes=16)
+        row["last_success_at"] -= timedelta(minutes=16)
+    assert select([row], attempted + timedelta(days=1), short=short) == [row]
+    db.enqueue_notifications_batch.assert_called_once()
 
 
 def test_select_margin_poll_assets_bounds_known_and_discovery_independently(monkeypatch):

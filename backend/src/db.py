@@ -282,6 +282,12 @@ class Database:
             );
             """,
             """
+            ALTER TABLE margin_asset_checks ADD COLUMN IF NOT EXISTS rechecks_left SMALLINT NOT NULL DEFAULT 0;
+            """,
+            """
+            ALTER TABLE margin_short_asset_checks ADD COLUMN IF NOT EXISTS rechecks_left SMALLINT NOT NULL DEFAULT 0;
+            """,
+            """
             CREATE INDEX IF NOT EXISTS idx_asset_networks_pid
             ON asset_networks (pid);
             """,
@@ -684,10 +690,11 @@ class Database:
             active_filter = "a.is_margin_enabled OR a.max_leverage > 0"
             equities = "OR (a.asset_type = 'equity' AND a.asset_group IN ('stock', 'etf', 'etc'))"
         sql = f"""
-            SELECT a.pid, a.name, a.symbol, {fields}, m.last_attempt_at, m.last_success_at
+            SELECT a.pid, a.name, a.symbol, {fields}, m.last_attempt_at, m.last_success_at,
+                   COALESCE(m.rechecks_left, 0) AS rechecks_left
             FROM assets a
             LEFT JOIN {table} m ON m.pid = a.pid
-            WHERE {active_filter}
+            WHERE {active_filter} OR m.rechecks_left > 0
                OR LOWER(a.asset_type) LIKE '%crypto%' OR LOWER(a.asset_group) LIKE '%crypto%'
                {equities}
             ORDER BY m.last_attempt_at ASC NULLS FIRST, a.pid
@@ -705,11 +712,12 @@ class Database:
         table = "margin_short_asset_checks" if short else "margin_asset_checks"
         with conn.cursor() as cur:
             execute_values(cur, f"""
-                INSERT INTO {table} (pid, last_attempt_at, last_success_at)
+                INSERT INTO {table} (pid, last_attempt_at, last_success_at, rechecks_left)
                 VALUES %s
                 ON CONFLICT (pid) DO UPDATE SET
                     last_attempt_at = EXCLUDED.last_attempt_at,
-                    last_success_at = COALESCE(EXCLUDED.last_success_at, {table}.last_success_at)
+                    last_success_at = COALESCE(EXCLUDED.last_success_at, {table}.last_success_at),
+                    rechecks_left = EXCLUDED.rechecks_left
             """, attempts)
 
     @classmethod

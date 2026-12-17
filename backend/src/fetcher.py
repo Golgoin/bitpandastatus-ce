@@ -34,6 +34,7 @@ BROKER_ASSETS_PAGE_DELAY_SECONDS = 0.12
 PUBLIC_ASSET_REQUEST_SPACING_SECONDS = 0.125  # Shared across Bitpanda Public API reads
 PUBLIC_ASSET_CONCURRENCY = 8  # Per sweep
 MARGIN_ACTIVE_REFRESH_SECONDS = 15 * 60
+MARGIN_ZERO_RECHECKS = 2
 MARGIN_DISCOVERY_REFRESH_SECONDS = 24 * 60 * 60
 MARGIN_ACTIVE_BATCH_SIZE = 100  # Per minute
 MARGIN_DISCOVERY_BATCH_SIZE = 10  # Per minute
@@ -702,7 +703,7 @@ class BitpandaFetcher:
         known, discovery = [], []
         field = "max_short_leverage" if short else "max_leverage"
         for row in candidates:
-            active = (row[field] or 0) > 0 or (not short and row["is_margin_enabled"])
+            active = (row[field] or 0) > 0 or (not short and row["is_margin_enabled"]) or row.get("rechecks_left", 0) > 0
             refresh_seconds = MARGIN_ACTIVE_REFRESH_SECONDS if active else MARGIN_DISCOVERY_REFRESH_SECONDS
             last_attempt = row["last_attempt_at"]
             # Retry failures sooner than a daily discovery refresh, but not each tick.
@@ -773,11 +774,13 @@ class BitpandaFetcher:
                     status = "unsupported"
                     break
 
+                previous = db_state[pid]
+                remaining = previous.get("rechecks_left", 0)
                 try:
                     maximum = self._margin_max_leverage(pid, payload)
                 except ValueError as exc:
                     failures += 1
-                    attempts.append((pid, now, None))
+                    attempts.append((pid, now, None, remaining))
                     logger.warning("%s lookup left previous values unchanged for %s: %s", job, pid, exc)
                     if probe_first and not self._short_margin_ready:
                         self._short_margin_retry_at = time.monotonic() + SHORT_MARGIN_PROBE_INTERVAL_SECONDS
@@ -791,7 +794,14 @@ class BitpandaFetcher:
                 else:
                     values = {"is_margin_enabled": maximum > 0, "max_leverage": maximum}
                 # First successful observations are a silent baseline per asset and direction.
-                attempts.append((pid, now, now))
+                field = "max_short_leverage" if short else "max_leverage"
+                if maximum > 0:
+                    remaining = 0
+                elif previous["last_success_at"] and (previous[field] or 0) > 0:
+                    remaining = MARGIN_ZERO_RECHECKS
+                else:
+                    remaining = max(0, remaining - 1)
+                attempts.append((pid, now, now, remaining))
                 change = self._detect_changes(pid, values, db_state)
                 if change:
                     if db_state[pid]["last_success_at"] is None:
