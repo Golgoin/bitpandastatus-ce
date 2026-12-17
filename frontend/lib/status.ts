@@ -11,11 +11,22 @@ export const statusValueToText = (value: UpdateStatusValue) => {
   return String(value);
 };
 
+export const marginStatusLabel = (key: string) => {
+  if (key === 'margin' || key === 'max_leverage') return 'Long margin';
+  if (key === 'margin_enabled' || key === 'is_margin_enabled') return 'Long margin enabled';
+  if (key === 'short_margin' || key === 'max_short_leverage') return 'Short margin';
+  return null;
+};
+
+export const isMarginLeverage = (key: string) =>
+  ['margin', 'max_leverage', 'short_margin', 'max_short_leverage'].includes(key);
+
 export const statusLineToText = (line: UpdateStatusLine) => {
   const valueText = statusValueToText(line.value);
   if (!valueText) return '';
   if (line.omitKey) return valueText;
-  return `${line.key}: ${valueText}`;
+  const prefix = isMarginLeverage(line.key) && typeof line.value === 'number' ? 'x' : '';
+  return `${marginStatusLabel(line.key) ?? line.key}: ${prefix}${valueText}`;
 };
 
 export const statusToText = (status: UpdateStatus) => {

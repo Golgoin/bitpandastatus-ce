@@ -40,8 +40,13 @@ def test_format_message_margin_labels_are_human_readable():
         {},
     )
 
-    assert "<b>Margin enabled:</b> ❌" in message
-    assert "<b>Margin:</b> x0" in message
+    assert "<b>Long margin enabled:</b> ❌" in message
+    assert "<b>Long margin:</b> x0"
+
+
+def test_format_long_margin_change_shows_both_leverage_values():
+    message = TelegramBot._format_message("Bitcoin (BTC)", {"margin": {"old": 10, "new": 0}}, {})
+    assert "<b>Long margin:</b> x10 → x0" in message in message
 
 
 def test_format_short_margin_change_shows_both_leverage_values():

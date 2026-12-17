@@ -9,7 +9,7 @@ import {
   faTimes,
 } from '@fortawesome/free-solid-svg-icons';
 import type { UpdateStatus, UpdateStatusValue } from '../../lib/api';
-import { formatStatusText } from '../../lib/status';
+import { formatStatusText, isMarginLeverage, marginStatusLabel } from '../../lib/status';
 
 export const STATUS_SYMBOLS: Record<string, React.ReactNode> = {
   true: (
@@ -48,7 +48,7 @@ export const formatMarginLeverage = (long: number, short?: number) => {
   if (short !== undefined && short > 0) {
     return long > 0 ? `Long x${long} · Short x${short}` : `Short x${short}`;
   }
-  return long > 0 ? `x${long}` : null;
+  return long > 0 ? `Long x${long}` : null;
 };
 
 export const formatStakingInterest = (value: number) => {
@@ -102,11 +102,11 @@ export const renderStatusLines = (status: UpdateStatus) => {
 
   return status.map((line, index) => {
     const isMaintenanceLine = line.key.toLowerCase().includes('maintenance');
-    const valueNode = line.key === 'short_margin' && typeof line.value === 'number'
+    const valueNode = isMarginLeverage(line.key) && typeof line.value === 'number'
       ? `x${line.value}`
       : renderStatusValue(line.value, isMaintenanceLine, line.omitKey && typeof line.value === 'string');
     if (valueNode === null) return null;
-    const label = line.omitKey ? '' : `${formatStatusText(line.key, true)}: `;
+    const label = line.omitKey ? '' : `${marginStatusLabel(line.key) ?? formatStatusText(line.key, true)}: `;
 
     return (
       <React.Fragment key={`${line.key}-${index}`}>

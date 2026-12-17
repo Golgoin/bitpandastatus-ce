@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encodeAssetSettings, decodeAssetSettings } from '../lib/asset-transport.ts';
 
+import { statusToText } from '../lib/status.ts';
+
+test('margin updates identify the direction even when disabled', () => {
+  assert.equal(statusToText([
+    { key: 'margin', value: 0 },
+    { key: 'margin_enabled', value: false },
+    { key: 'short_margin', value: 2.5 },
+  ]), 'Long margin: x0\nLong margin enabled: false\nShort margin: x2.5');
+});
+
 const feeds = {
   '/settings': [{ pid: 'fixture', name: 'Fixture Asset', symbol: 'FXT' }],
   '/updates': [{ id: 42, component_name: 'Trading', changed_at: '2026-01-01T00:00:00Z' }],
