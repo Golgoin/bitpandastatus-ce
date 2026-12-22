@@ -9,6 +9,12 @@ permissions:
   contents: read
 
 jobs:
+  deploy-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B -m unittest discover -s ops -p 'test_*.py'
+
   verify:
     runs-on: ubuntu-latest
     defaults:
