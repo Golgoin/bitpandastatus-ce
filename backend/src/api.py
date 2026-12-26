@@ -1,3 +1,6 @@
+from functools import partial
+
+from anyio import CapacityLimiter, to_thread
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
@@ -100,6 +103,14 @@ class ApiLatencyTracker:
             errors,
             error_rate,
         )
+
+
+# Leave headroom in the ten-connection pool; psycopg2 raises instead of waiting.
+_db_limiter = CapacityLimiter(8)
+
+
+async def _run_db(func, *args, **kwargs):
+    return await to_thread.run_sync(partial(func, *args, **kwargs), limiter=_db_limiter)
 
 
 @asynccontextmanager
@@ -268,7 +279,7 @@ async def get_internal_broker_catalog():
     """Minimal buy-active Broker catalogue for loopback service consumers."""
     try:
         assets = []
-        for row in Database.get_broker_catalog():
+        for row in await _run_db(Database.get_broker_catalog):
             item = dict(row)
             if not item.get("isin"):
                 item.pop("isin", None)
@@ -280,7 +291,7 @@ async def get_internal_broker_catalog():
 @app.get("/api/settings", response_model=List[AssetSettings], response_model_exclude_none=True)
 async def get_settings():
     try:
-        data = Database.get_all_assets()
+        data = await _run_db(Database.get_all_assets)
         response = []
         bool_fields = [
             "buy_active",
@@ -305,7 +316,7 @@ async def get_settings():
                 return True
 
         pids = [row["pid"] for row in data if row.get("pid")]
-        networks_map = Database.get_networks_map_for_assets(pids)
+        networks_map = await _run_db(Database.get_networks_map_for_assets, pids)
 
         for row in data:
             item = {
@@ -387,7 +398,7 @@ async def get_settings():
 @app.get("/api/status", response_model=List[FetcherStatus])
 async def get_fetcher_status():
     try:
-        return Database.get_fetcher_status()
+        return await _run_db(Database.get_fetcher_status)
     except HTTPException:
         raise
     except Exception:
@@ -396,7 +407,7 @@ async def get_fetcher_status():
 @app.get("/api/updates", response_model=List[ComponentUpdate])
 async def get_updates(limit: int = 1000):
     try:
-        data = Database.get_recent_updates(limit)
+        data = await _run_db(Database.get_recent_updates, limit)
         formatted = []
         for row in data:
             formatted.append({
@@ -415,7 +426,7 @@ async def get_updates(limit: int = 1000):
 @app.get("/api/networks", response_model=List[AssetNetworks])
 async def get_networks():
     try:
-        return Database.get_assets_with_networks()
+        return await _run_db(Database.get_assets_with_networks)
     except HTTPException:
         raise
     except Exception:
@@ -424,7 +435,7 @@ async def get_networks():
 @app.get("/api/networks/{pid}", response_model=AssetNetworks)
 async def get_networks_for_asset(pid: str):
     try:
-        data = Database.get_networks_for_asset(pid)
+        data = await _run_db(Database.get_networks_for_asset, pid)
         if not data:
             raise HTTPException(status_code=404, detail="Asset not found")
         return data
@@ -494,7 +505,8 @@ async def handle_webhook(webhook_token: str, payload: dict, notification_source:
         if notification_source and notification_source.strip().lower() == "test":
             source = "test"
 
-        if not Database.record_statuspage_event(
+        if not await _run_db(
+            Database.record_statuspage_event,
             event_key,
             {"component_name": component_name, "new_status": new_status, "description": description},
             notification_source=source,
