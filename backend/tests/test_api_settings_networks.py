@@ -6,7 +6,7 @@ from api import get_settings
 
 class FakeDatabaseWithNetworks:
     @staticmethod
-    def get_all_assets():
+    def get_settings_assets():
         return [
             {
                 "pid": "asset-1",
@@ -45,8 +45,9 @@ class FakeDatabaseWithNetworks:
         ]
 
     @staticmethod
-    def get_networks_map_for_assets(pids):
+    def get_settings_networks():
         return {
+            "orphan": [{"id": "net-orphan"}],
             "asset-1": [
                 {
                     "id": "net-eth",
@@ -74,6 +75,7 @@ async def test_get_settings_includes_networks_only_when_present(monkeypatch):
 
     result = await get_settings()
 
+    assert [item["pid"] for item in result] == ["asset-1", "asset-2"]
     first = next(item for item in result if item["pid"] == "asset-1")
     second = next(item for item in result if item["pid"] == "asset-2")
 
@@ -104,7 +106,7 @@ async def test_get_settings_includes_networks_only_when_present(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_settings_omits_unconfigured_cap_but_preserves_zero_24h_cap(monkeypatch):
-    def networks(pids):
+    def networks():
         return {"asset-1": [{
             "id": "net-eth",
             "name": "Ethereum",
@@ -114,7 +116,7 @@ async def test_settings_omits_unconfigured_cap_but_preserves_zero_24h_cap(monkey
         }]}
 
     monkeypatch.setattr(api_module, "Database", FakeDatabaseWithNetworks)
-    monkeypatch.setattr(FakeDatabaseWithNetworks, "get_networks_map_for_assets", staticmethod(networks))
+    monkeypatch.setattr(FakeDatabaseWithNetworks, "get_settings_networks", staticmethod(networks))
 
     asset = (await get_settings())[0]
     payload = api_module.AssetSettings.model_validate(asset).model_dump(exclude_none=True)

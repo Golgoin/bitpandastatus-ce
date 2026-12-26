@@ -6,7 +6,7 @@ from api import get_settings
 
 class FakeDatabase:
     @staticmethod
-    def get_all_assets():
+    def get_settings_assets():
         return [
             {
                 "pid": "asset-1",
@@ -28,7 +28,7 @@ class FakeDatabase:
         ]
 
     @staticmethod
-    def get_networks_map_for_assets(pids):
+    def get_settings_networks():
         return {}
 
 
@@ -55,9 +55,9 @@ async def test_get_settings_omits_false_and_zero(monkeypatch):
 @pytest.mark.parametrize("maximum, expected", [("2.50", 2.5), ("0", None), (None, None), ("NaN", None)])
 @pytest.mark.asyncio
 async def test_settings_optional_short_maximum_does_not_change_long(monkeypatch, maximum, expected):
-    assets = FakeDatabase.get_all_assets()
+    assets = FakeDatabase.get_settings_assets()
     assets[0]["max_short_leverage"] = maximum
-    monkeypatch.setattr(FakeDatabase, "get_all_assets", lambda: assets)
+    monkeypatch.setattr(FakeDatabase, "get_settings_assets", lambda: assets)
     monkeypatch.setattr(api_module, "Database", FakeDatabase)
 
     result = (await get_settings())[0]
