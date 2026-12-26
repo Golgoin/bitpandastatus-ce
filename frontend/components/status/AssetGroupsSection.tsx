@@ -3,7 +3,7 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowDown, faArrowUp, faChevronUp } from '@fortawesome/free-solid-svg-icons';
-import type { AssetSetting } from '../../lib/api';
+import type { ClientAssetSetting } from '../../lib/asset-transport';
 import type { GroupedAssets } from '../../features/status/hooks/useStatusData';
 import { formatMarginLeverage, formatStakingInterest, STATUS_SYMBOLS } from './StatusRenderer';
 
@@ -12,7 +12,7 @@ interface AssetGroupsSectionProps {
   debouncedSearch: string;
   expandedGroupAssets: Set<string>;
   onExpandGroup: (groupKey: string) => void;
-  onAssetClick: (asset: AssetSetting) => void;
+  onAssetClick: (asset: ClientAssetSetting) => void;
 }
 
 export default function AssetGroupsSection({
@@ -73,7 +73,7 @@ export default function AssetGroupsSection({
 
                       return (
                         <tr
-                          key={asset.pid}
+                          key={asset.rowKey}
                           tabIndex={0}
                           onClick={() => onAssetClick(asset)}
                           onKeyDown={(event) => {

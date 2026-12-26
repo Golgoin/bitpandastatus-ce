@@ -4,18 +4,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faInfo, faShareNodes, faTimes } from '@fortawesome/free-solid-svg-icons';
-import type { AssetNetwork, AssetSetting } from '../../lib/api';
+import type { ClientAssetSetting } from '../../lib/asset-transport';
+import type { AssetNetwork } from '../../lib/api';
 import type { UpdateLogWithPin } from '../../lib/contracts';
 import { renderStatusLines, STATUS_SYMBOLS, formatMarginLeverage, formatStakingInterest } from './StatusRenderer';
 
 interface AssetDetailsModalProps {
-  asset: AssetSetting;
+  asset: ClientAssetSetting;
   updates: UpdateLogWithPin[];
   onClose: () => void;
   renderDescriptionLine: (line: string) => React.ReactNode;
 }
 
-const ASSET_SETTING_ROWS: Array<Array<{ key: keyof AssetSetting; label: string }>> = [
+const ASSET_SETTING_ROWS: Array<Array<{ key: keyof ClientAssetSetting; label: string }>> = [
   [
     { key: 'buy_active', label: 'Buy' },
     { key: 'sell_active', label: 'Sell' },
@@ -30,7 +31,7 @@ const ASSET_SETTING_ROWS: Array<Array<{ key: keyof AssetSetting; label: string }
   ],
 ];
 
-const BOOLEAN_SETTING_KEYS: Array<keyof AssetSetting> = [
+const BOOLEAN_SETTING_KEYS: Array<keyof ClientAssetSetting> = [
   'buy_active',
   'sell_active',
   'withdraw_active',
@@ -39,7 +40,7 @@ const BOOLEAN_SETTING_KEYS: Array<keyof AssetSetting> = [
   'fusion',
 ];
 
-const formatAssetSettingValue = (key: keyof AssetSetting, value: AssetSetting[keyof AssetSetting]) => {
+const formatAssetSettingValue = (key: keyof ClientAssetSetting, value: ClientAssetSetting[keyof ClientAssetSetting]) => {
   if (key === 'stakeable' && typeof value === 'number') {
     const formatted = formatStakingInterest(value);
     return formatted ?? STATUS_SYMBOLS.false;
