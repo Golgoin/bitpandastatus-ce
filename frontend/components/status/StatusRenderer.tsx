@@ -1,45 +1,30 @@
 'use client';
 
 import React from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-  faCheck,
-  faCircle,
-  faRoadBarrier,
-  faTimes,
-} from '@fortawesome/free-solid-svg-icons';
 import type { UpdateStatus, UpdateStatusValue } from '../../lib/api';
 import { formatStatusText, isMarginLeverage, marginStatusLabel } from '../../lib/status';
 
+function statusIcon(id: string, label: string, color: string) {
+  return (
+    <span title={label} aria-label={label} role="img">
+      <svg className={`svg-inline--fa ${color}`} aria-hidden="true">
+        <use href={`#status-${id}`} />
+      </svg>
+    </span>
+  );
+}
+
+const unavailable = statusIcon('unavailable', 'Unavailable', 'text-red-500');
+
 export const STATUS_SYMBOLS: Record<string, React.ReactNode> = {
-  true: (
-    <span title="Available" aria-label="Available" role="img">
-      <FontAwesomeIcon icon={faCheck} className="text-grass-stain-green" aria-hidden="true" />
-    </span>
-  ),
-  false: (
-    <span title="Unavailable" aria-label="Unavailable" role="img">
-      <FontAwesomeIcon icon={faTimes} className="text-red-500" aria-hidden="true" />
-    </span>
-  ),
-  null: (
-    <span title="Unavailable" aria-label="Unavailable" role="img">
-      <FontAwesomeIcon icon={faTimes} className="text-red-500" aria-hidden="true" />
-    </span>
-  ),
+  true: statusIcon('available', 'Available', 'text-grass-stain-green'),
+  false: unavailable,
+  null: unavailable,
 };
 
-const MAINTENANCE_SYMBOLS: Record<'true' | 'false', React.ReactNode> = {
-  true: (
-    <span title="Maintenance" aria-label="Maintenance" role="img">
-      <FontAwesomeIcon icon={faRoadBarrier} className="text-orange-400" aria-hidden="true" />
-    </span>
-  ),
-  false: (
-    <span title="Maintenance complete" aria-label="Maintenance complete" role="img">
-      <FontAwesomeIcon icon={faCircle} className="text-grass-stain-green" aria-hidden="true" />
-    </span>
-  ),
+const MAINTENANCE_SYMBOLS = {
+  true: statusIcon('maintenance', 'Maintenance', 'text-orange-400'),
+  false: statusIcon('complete', 'Maintenance complete', 'text-grass-stain-green'),
 };
 
 const stakingInterestFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
