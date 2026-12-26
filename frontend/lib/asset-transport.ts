@@ -1,7 +1,8 @@
 import type { AssetNetwork, AssetSetting } from './api';
 
+export type ClientAssetSetting = Omit<AssetSetting, 'pid'> & { rowKey: string };
+
 export type AssetSettingTransport = [
-  pid: string,
   name: string,
   symbol: string,
   assetTypeName: string,
@@ -35,7 +36,6 @@ export const encodeAssetSettings = (settings: AssetSetting[]): AssetSettingTrans
     if (asset.maintenance) flags |= MAINTENANCE;
 
     const transport: AssetSettingTransport = [
-      asset.pid,
       asset.name,
       asset.symbol,
       asset.asset_type_name,
@@ -51,10 +51,11 @@ export const encodeAssetSettings = (settings: AssetSetting[]): AssetSettingTrans
   })
 );
 
-export const decodeAssetSettings = (settings: AssetSettingTransport[]): AssetSetting[] => (
-  settings.map(asset => {
+export const decodeAssetSettings = (settings: AssetSettingTransport[]): ClientAssetSetting[] => {
+  // Assign keys once across the full snapshot, before sorting, filtering or pagination.
+  const occurrences = new Map<string, number>();
+  return settings.map(asset => {
     const [
-      pid,
       name,
       symbol,
       assetTypeName,
@@ -67,8 +68,12 @@ export const decodeAssetSettings = (settings: AssetSettingTransport[]): AssetSet
       shortMargin,
     ] = asset;
 
+    const identity = JSON.stringify([symbol, name, assetTypeName, assetGroupName]);
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+
     return {
-      pid,
+      rowKey: occurrence === 0 ? identity : `${identity}:${occurrence}`,
       name,
       symbol,
       asset_type_name: assetTypeName,
@@ -86,5 +91,5 @@ export const decodeAssetSettings = (settings: AssetSettingTransport[]): AssetSet
       networks,
       isNew,
     };
-  })
-);
+  });
+};

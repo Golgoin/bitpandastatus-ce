@@ -1,12 +1,12 @@
-import type { AssetSetting, UpdateLog } from './api';
-import type { AssetSettingTransport } from './asset-transport';
+import type { UpdateLog } from './api';
+import type { AssetSettingTransport, ClientAssetSetting } from './asset-transport';
 
 export type SearchParamsRecord = { [key: string]: string | string[] | undefined };
 
 export type UpdateLogWithPin = UpdateLog & { isPinned?: boolean };
 
 export interface StatusPageData {
-  settings: AssetSetting[];
+  settings: ClientAssetSetting[];
   updates: UpdateLogWithPin[];
 }
 

@@ -1,4 +1,4 @@
-import type { AssetSetting } from './api';
+import type { ClientAssetSetting } from './asset-transport';
 import type { UpdateLogWithPin } from './contracts';
 
 export const normalizeText = (value: string) => (
@@ -10,7 +10,7 @@ export const normalizeText = (value: string) => (
     .toLowerCase()
 );
 
-export const matchesAssetUpdate = (asset: AssetSetting, update: UpdateLogWithPin) => {
+export const matchesAssetUpdate = (asset: ClientAssetSetting, update: UpdateLogWithPin) => {
   const symbol = (asset.symbol || '').trim();
   const name = (asset.name || '').trim();
   if (!symbol && !name) return false;

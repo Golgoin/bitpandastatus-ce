@@ -64,8 +64,12 @@ test('long and short leverage survive normalization and the SSR transport', asyn
   });
   const { settings } = await getAssetData();
   const encoded = encodeAssetSettings(settings);
-  assert.deepEqual(encoded.map(tuple => tuple.length), [11, 11, 10, 10]);
-  assert.deepEqual(decodeAssetSettings(encoded), settings);
+  assert.deepEqual(encoded.map(tuple => tuple.length), [10, 10, 9, 9]);
+  const decoded = decodeAssetSettings(encoded);
+  decoded.forEach(({ rowKey, ...fields }, index) => {
+    assert.ok(rowKey);
+    assert.deepEqual({ ...fields, pid: settings[index].pid }, settings[index]);
+  });
   assert.deepEqual(settings.map(asset => [asset.margin, asset.short_margin]), [
     [10, 2.5], [0, 5], [3, undefined], [0, undefined],
   ]);
@@ -181,4 +185,29 @@ test('pending background refresh leaves the previous snapshot readable and marks
   pending.resolve(Response.json(feeds['/settings']));
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(await getAssetData(), initial);
+});
+
+test('asset IDs stay server-side; row keys distinguish duplicates before filtering', async (t) => {
+  const base = { name: 'A:B', symbol: 'C', asset_type: 'equity', asset_group: 'stock' };
+  const { getAssetData } = await setup(t, {
+    ...feeds,
+    '/settings': [
+      { ...base, pid: 'private-1' },
+      { ...base, pid: 'private-2', buy_active: true },
+      { ...base, pid: 'private-3', asset_type: 'fund' },
+      { ...base, pid: 'private-4', asset_group: 'etf' },
+      { ...base, pid: 'private-5', name: 'B', symbol: 'C:A' },
+    ],
+    '/new': { data: [{ pid: 'private-2' }] },
+  });
+  const { settings } = await getAssetData();
+  const wire = JSON.stringify(encodeAssetSettings(settings));
+  assert.ok(!wire.includes('private-'));
+  const decoded = decodeAssetSettings(JSON.parse(wire));
+  const keys = decoded.map(asset => asset.rowKey);
+  assert.equal(new Set(keys).size, settings.length);
+  assert.ok(decoded.every(asset => !('pid' in asset)));
+  assert.deepEqual(decoded.filter(asset => asset.isNew).map(asset => asset.rowKey), [keys[1]]);
+  const refreshed = settings.map(asset => ({ ...asset, buy_active: false, isNew: false }));
+  assert.deepEqual(decodeAssetSettings(encodeAssetSettings(refreshed)).map(asset => asset.rowKey), keys);
 });

@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AssetSetting } from '../lib/api';
-import { decodeAssetSettings } from '../lib/asset-transport';
+import { decodeAssetSettings, type ClientAssetSetting } from '../lib/asset-transport';
 import type { SearchParamsRecord, StatusPageData, StatusPageTransport, UpdateLogWithPin } from '../lib/contracts';
 import { getSearchParamString } from '../lib/url';
 import { matchesAssetUpdate } from '../lib/updates';
@@ -38,7 +37,7 @@ export default function BitpandaStatusClient({
   const [expandedUpdates, setExpandedUpdates] = useState<Set<number>>(new Set());
   const [visibleUpdatesCount, setVisibleUpdatesCount] = useState(200);
   const [expandedGroupAssets, setExpandedGroupAssets] = useState<Set<string>>(new Set());
-  const [selectedAsset, setSelectedAsset] = useState<AssetSetting | null>(() => {
+  const [selectedAsset, setSelectedAsset] = useState<ClientAssetSetting | null>(() => {
     const detailsParam = getSearchParamString(searchParams?.details).trim().toLowerCase();
     if (!detailsParam || !data?.settings?.length) return null;
     return data.settings.find(asset => asset.symbol.trim().toLowerCase() === detailsParam) ?? null;
@@ -149,7 +148,7 @@ export default function BitpandaStatusClient({
     window.history.replaceState(null, '', nextUrl);
   }, []);
 
-  const openAssetDetails = useCallback((asset: AssetSetting) => {
+  const openAssetDetails = useCallback((asset: ClientAssetSetting) => {
     if (typeof window !== 'undefined') {
       const activeElement = document.activeElement;
       lastFocusedElementRef.current = activeElement instanceof HTMLElement ? activeElement : null;

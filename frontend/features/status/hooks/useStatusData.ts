@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import type { AssetSetting } from '../../../lib/api';
+import type { ClientAssetSetting } from '../../../lib/asset-transport';
 import type { StatusPageData } from '../../../lib/contracts';
 import { getUpdateStatusToken, statusToText } from '../../../lib/status';
 import type { Filters } from '../types';
@@ -9,7 +9,7 @@ import type { Filters } from '../types';
 export interface AssetGroup {
   typeName: string;
   groupName: string;
-  assets: AssetSetting[];
+  assets: ClientAssetSetting[];
 }
 
 export type GroupedAssets = Array<[string, AssetGroup]>;
