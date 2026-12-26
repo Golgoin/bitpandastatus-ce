@@ -39,12 +39,12 @@ export default function UpdatesSection({
         </summary>
 
         <div className="overflow-x-auto max-h-80 border-t border-roadmap-border">
-          <table className="w-full text-left text-sm text-platinum-gray" aria-label="Asset and component status updates">
-            <thead className="text-xs text-platinum-gray border-b border-roadmap-border sticky top-0 bg-neutrals-card_fill_primary z-10">
+          <table className="updates-table" aria-label="Asset and component status updates">
+            <thead>
               <tr>
-                <th className="p-1 pl-2">Asset/Component</th>
-                <th className="p-1">New Status</th>
-                <th className="p-1 text-right">Changed at</th>
+                <th>Asset/Component</th>
+                <th>New Status</th>
+                <th>Changed at</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-roadmap-border">
@@ -54,10 +54,10 @@ export default function UpdatesSection({
                 return (
                   <React.Fragment key={index}>
                     <tr
-                      className={`hover:bg-neutrals-card_fill_secondary/50 transition-colors ${hasDescription ? 'cursor-pointer' : ''}`}
+                      className={hasDescription ? 'cursor-pointer' : undefined}
                       onClick={() => hasDescription && onToggleUpdate(index)}
                     >
-                      <td className="px-0.5 pl-2 py-1 font-medium text-xs sm:text-sm text-white">
+                      <td>
                         {update.isPinned && <span className="mr-1" aria-label="Pinned update">📌</span>}
                         {update.component_name}
                         {hasDescription && (
@@ -66,16 +66,16 @@ export default function UpdatesSection({
                           </span>
                         )}
                       </td>
-                      <td className="px-0.5 py-1 text-nowrap">
-                        <span className="rounded text-xs sm:text-sm">{renderStatusLines(update.new_status)}</span>
+                      <td>
+                        <span>{renderStatusLines(update.new_status)}</span>
                       </td>
-                      <td className="px-0.5 py-1 text-xs sm:text-sm text-right text-nowrap tabular-nums">
+                      <td>
                         {new Date(update.changed_at).toLocaleDateString()} - {new Date(update.changed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </td>
                     </tr>
 
                     {hasDescription && expandedUpdates.has(index) && (
-                      <tr className="bg-neutrals-card_fill_secondary/30">
+                      <tr className="update-description bg-neutrals-card_fill_secondary/30">
                         <td colSpan={3} className="px-3 py-1 text-xs sm:text-sm text-platinum-gray text-left">
                           {(update.description || '').split(/<BR>/i).map((line, lineIndex) => (
                             <React.Fragment key={lineIndex}>

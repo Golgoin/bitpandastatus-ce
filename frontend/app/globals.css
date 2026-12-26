@@ -90,3 +90,84 @@ body {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
 }
+
+/* Keep repeated table styles out of the server-rendered rows. */
+@layer components {
+  .asset-table,
+  .updates-table {
+    @apply w-full text-left text-sm text-platinum-gray;
+  }
+
+  .asset-table thead,
+  .updates-table thead {
+    @apply sticky top-0 z-10 border-b border-roadmap-border bg-neutrals-card_fill_primary text-xs text-platinum-gray;
+  }
+
+  .asset-table tr.maintenance {
+    @apply bg-orange-900/10;
+  }
+
+  .asset-table tbody tr,
+  .updates-table tbody tr:not(.update-description) {
+    @apply transition-colors hover:bg-neutrals-card_fill_secondary/50;
+  }
+
+  .asset-table tbody tr {
+    @apply cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grass-stain-green;
+  }
+
+  .asset-table th {
+    @apply p-0.5;
+  }
+
+  .asset-table td {
+    @apply p-1 text-xs sm:text-sm;
+  }
+
+  .asset-table td:first-child {
+    @apply wrap-anywhere;
+  }
+
+  .asset-table td:nth-child(2) {
+    @apply font-mono;
+  }
+
+  /* All columns after name and symbol are status indicators. */
+  .asset-table :is(th, td):nth-child(n+3) {
+    @apply text-center;
+  }
+
+  .updates-table th {
+    @apply p-1;
+  }
+
+  .updates-table td:not([colspan]) {
+    @apply px-0.5 py-1;
+  }
+
+  .updates-table td:not(:first-child) {
+    @apply text-nowrap;
+  }
+
+  .updates-table td:nth-child(2) > span {
+    @apply rounded text-xs sm:text-sm;
+  }
+
+  .updates-table :is(th, td):nth-child(3) {
+    @apply text-right;
+  }
+
+  .updates-table td:nth-child(3) {
+    @apply text-xs tabular-nums sm:text-sm;
+  }
+
+  .asset-table th:first-child,
+  .updates-table th:first-child {
+    @apply pl-2;
+  }
+
+  .asset-table td:first-child,
+  .updates-table td:first-child:not([colspan]) {
+    @apply pl-2 text-xs font-medium text-white sm:text-sm;
+  }
+}
