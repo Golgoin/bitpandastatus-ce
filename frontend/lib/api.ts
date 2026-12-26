@@ -1,5 +1,3 @@
-'use server'
-
 export interface AssetNetwork {
   id: string;
   name: string;
@@ -326,6 +324,8 @@ const normalizeAssetNetworks = (rawNetworks: unknown): AssetNetwork[] => {
     }));
 };
 
+const REFRESH_INTERVAL_MS = 50_000;
+const BADGE_INTERVAL_MS = 5 * 60_000;
 const CACHE_TTL_MS = 60_000;
 const FAILURE_RETRY_DELAY_MS = 10_000;
 const MAX_SNAPSHOT_AGE_MS = 15 * 60_000;
@@ -333,11 +333,6 @@ const CORE_REQUEST_TIMEOUT_MS = 5_000;
 const NEW_ASSETS_TIMEOUT_MS = 2_000;
 
 type AssetData = { settings: AssetSetting[]; updates: UpdateLog[] };
-
-// One normalized snapshot and one shared refresh per server process.
-let snapshot: { data: AssetData; loadedAt: number } | null = null;
-let refreshInFlight: Promise<void> | null = null;
-let retryAfter = 0;
 
 async function fetchJson<T>(url: string | URL, feed: string, timeoutMs: number): Promise<T> {
   try {
@@ -355,13 +350,13 @@ async function fetchNewAssetIds(): Promise<Set<string>> {
     const result = await fetchJson<RawNewAssetsResponse>(url, 'new assets', NEW_ASSETS_TIMEOUT_MS);
     if (!Array.isArray(result?.data)) throw new Error('Expected a new-assets list');
     return new Set(result.data.map(asset => asset.pid));
-  } catch (error) {
-    console.warn('New asset badges unavailable:', error);
+  } catch {
+    console.warn('New asset badges unavailable');
     return new Set();
   }
 }
 
-async function fetchAssetData(): Promise<AssetData> {
+async function fetchAssetData(newAssets: () => Promise<Set<string>>): Promise<AssetData> {
   // Defaults to the public Bitpanda Status Community API.
   const baseUrl = process.env.STATUS_API_BASE_URL ?? 'https://bitpandastatus.info';
   const settingsUrl = process.env.STATUS_API_SETTINGS_URL ?? `${baseUrl}/api/settings`;
@@ -372,7 +367,7 @@ async function fetchAssetData(): Promise<AssetData> {
   const [rawSettings, rawUpdates, newPids] = await Promise.all([
     fetchJson<RawSetting[]>(settingsUrl, 'settings', CORE_REQUEST_TIMEOUT_MS),
     fetchJson<RawUpdateLog[]>(updatesUrl, 'updates', CORE_REQUEST_TIMEOUT_MS),
-    fetchNewAssetIds(),
+    newAssets(),
   ]);
 
   const settings: AssetSetting[] = rawSettings.map(setting => {
@@ -406,26 +401,65 @@ async function fetchAssetData(): Promise<AssetData> {
   return { settings, updates: normalizeUpdates(rawUpdates) };
 }
 
-async function refreshAssetData() {
-  try {
-    const data = await fetchAssetData();
-    snapshot = { data, loadedAt: Date.now() };
-    retryAfter = 0;
-  } catch (error) {
-    retryAfter = Date.now() + FAILURE_RETRY_DELAY_MS;
-    console.error('Error fetching asset data:', error);
+function createAssetCache() {
+  let snapshot: { data: AssetData; loadedAt: number } | null = null;
+  let refreshInFlight: Promise<void> | null = null;
+  let retryAfter = 0;
+  let badges: { ids: Promise<Set<string>>; expiresAt: number } | null = null;
+
+  function newAssets() {
+    const now = Date.now();
+    if (!badges || now >= badges.expiresAt) {
+      badges = { ids: fetchNewAssetIds(), expiresAt: now + BADGE_INTERVAL_MS };
+    }
+    return badges.ids;
   }
+
+  function refresh() {
+    if (Date.now() < retryAfter) return;
+    refreshInFlight ??= fetchAssetData(newAssets)
+      .then(data => {
+        snapshot = { data, loadedAt: Date.now() };
+        retryAfter = 0;
+      })
+      .catch(() => {
+        retryAfter = Date.now() + FAILURE_RETRY_DELAY_MS;
+        console.error('Failed to refresh asset settings or updates');
+      })
+      .finally(() => { refreshInFlight = null; });
+    return refreshInFlight;
+  }
+
+  async function read(background: boolean) {
+    const ageAtRead = snapshot ? Date.now() - snapshot.loadedAt : Infinity;
+    if (ageAtRead >= CACHE_TTL_MS) {
+      // Never block a background-mode request while a usable fallback exists.
+      if (background && ageAtRead < MAX_SNAPSHOT_AGE_MS) void refresh();
+      else await refresh();
+    }
+    if (!snapshot) return null;
+    const age = Date.now() - snapshot.loadedAt;
+    if (age >= MAX_SNAPSHOT_AGE_MS) return null;
+    return { ...snapshot.data, isStale: age >= CACHE_TTL_MS };
+  }
+
+  return { read, refresh };
 }
 
-export async function getAssetData() {
-  const now = Date.now();
-  if ((!snapshot || now - snapshot.loadedAt >= CACHE_TTL_MS) && now >= retryAfter) {
-    refreshInFlight ??= refreshAssetData().finally(() => { refreshInFlight = null; });
-    await refreshInFlight;
-  }
+// Next bundles instrumentation and routes separately. Share the actual cache,
+// not just the timer, so the page, metadata and aliases see the warmed snapshot.
+const server = globalThis as typeof globalThis & {
+  bitpandaStatusCache?: ReturnType<typeof createAssetCache>;
+};
+const onDemand = createAssetCache();
 
-  if (!snapshot) return null;
-  const age = Date.now() - snapshot.loadedAt;
-  if (age >= MAX_SNAPSHOT_AGE_MS) return null;
-  return { ...snapshot.data, isStale: age >= CACHE_TTL_MS };
+export function startAssetRefresh() {
+  if (server.bitpandaStatusCache) return;
+  server.bitpandaStatusCache = onDemand;
+  void onDemand.refresh();
+  setInterval(onDemand.refresh, REFRESH_INTERVAL_MS).unref();
+}
+
+export function getAssetData() {
+  return server.bitpandaStatusCache?.read(true) ?? onDemand.read(false);
 }

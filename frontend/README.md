@@ -69,7 +69,16 @@ Configured in `lib/api.ts`:
    - network data is embedded per asset in `/api/settings`; the asset details show the default network and withdrawal caps per transaction and over 24 hours. Zero caps are shown as “No limit”; missing caps are not configured.
 2. Optional Bitpanda new-assets endpoint (`BITPANDA_NEW_ASSETS_URL`). If it fails or times out, the dashboard still shows assets and updates, without “New” badges.
 
-The server keeps one normalized snapshot per process for 60 seconds and shares a refresh across concurrent requests. If a core feed fails, the page labels the last good snapshot as stale until it recovers or the snapshot reaches 15 minutes of age. Without a usable snapshot, the page shows a load error. After a failed refresh, the server waits at least 10 seconds before trying again.
+New-asset IDs are cached separately for five minutes, including an empty result on failure. The server keeps one normalized snapshot per process for 60 seconds and shares a refresh across concurrent requests. If a core feed fails, the page labels the last good snapshot as stale until it recovers or the snapshot reaches 15 minutes of age. Without a usable snapshot, the page shows a load error. After a failed refresh, the server waits at least 10 seconds before trying again.
+
+For a long-running production Node server with a backend on the same host, use these **server-only** settings and restart through the deployment process:
+
+```bash
+STATUS_API_BASE_URL=http://127.0.0.1:8001
+STATUS_API_BACKGROUND_REFRESH=true
+```
+
+Leave the individual settings and updates URL overrides unset to use the local API. Keep the public site URL unchanged. Each `next start` process warms its cache at startup and refreshes every 50 seconds even without visitors. Reads use the previous snapshot during refresh, marked stale from 60 seconds; cold or expired reads without a usable snapshot wait for a shared refresh. The next refresh after the five-minute badge TTL also requests new IDs. Leave background refresh disabled (default) for on-demand hosting or to avoid polling during idle periods. Development runs on demand.
 
 Defaults:
 - `STATUS_API_BASE_URL=https://bitpandastatus.info`
