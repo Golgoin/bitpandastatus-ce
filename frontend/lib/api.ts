@@ -264,6 +264,7 @@ const normalizeDescription = (description: unknown): string => {
   return lines.join('<BR>');
 };
 
+// Stable sort once per snapshot, not on every search or filter change.
 const normalizeUpdates = (rawUpdates: RawUpdateLog[]): UpdateLog[] => (
   rawUpdates.map(update => {
     const updateId = typeof update.id === 'number'
@@ -286,7 +287,7 @@ const normalizeUpdates = (rawUpdates: RawUpdateLog[]): UpdateLog[] => (
       old_status: oldStatus,
       description: normalizeDescription(update.description)
     };
-  })
+  }).sort((a, b) => Date.parse(b.changed_at) - Date.parse(a.changed_at))
 );
 
 const normalizeOptionalString = (value: unknown): string | null => {

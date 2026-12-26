@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encodeAssetSettings, decodeAssetSettings } from '../lib/asset-transport.ts';
+import { formatUpdateTime } from '../lib/update-time.ts';
 
 import { statusToText } from '../lib/status.ts';
 
@@ -210,4 +211,24 @@ test('asset IDs stay server-side; row keys distinguish duplicates before filteri
   assert.deepEqual(decoded.filter(asset => asset.isNew).map(asset => asset.rowKey), [keys[1]]);
   const refreshed = settings.map(asset => ({ ...asset, buy_active: false, isNew: false }));
   assert.deepEqual(decodeAssetSettings(encodeAssetSettings(refreshed)).map(asset => asset.rowKey), keys);
+});
+
+test('update timestamps retain local date and two-digit time formatting', () => {
+  for (const value of ['2026-03-29T01:05:00Z', '2026-10-25T02:30:00+02:00', '2026-01-01T00:00:00', 'invalid']) {
+    const date = new Date(value);
+    const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    assert.equal(formatUpdateTime(value), `${date.toLocaleDateString()} - ${time}`);
+  }
+});
+
+test('normalization orders updates newest first and preserves source order for ties', async (t) => {
+  const { getAssetData } = await setup(t, {
+    ...feeds,
+    '/updates': [
+      { id: 1, changed_at: '2026-01-01T08:30:00+02:00' },
+      { id: 2, changed_at: '2026-01-01T07:00:00Z' },
+      { id: 3, changed_at: '2026-01-01T08:00:00+01:00' },
+    ],
+  });
+  assert.deepEqual((await getAssetData()).updates.map(update => update.update_id), [2, 3, 1]);
 });

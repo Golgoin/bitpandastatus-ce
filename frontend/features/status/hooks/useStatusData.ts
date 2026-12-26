@@ -21,15 +21,16 @@ interface UseStatusDataParams {
 }
 
 export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataParams) => {
+  const term = debouncedSearch.toLowerCase();
+  const hasActiveFilters = Object.values(filters).some(Boolean);
+
   const filteredAssets = useMemo(() => {
     if (!data) return [];
+    if (!term && !hasActiveFilters) return data.settings;
 
     return data.settings.filter(asset => {
-      if (debouncedSearch) {
-        const term = debouncedSearch.toLowerCase();
-        const matchName = asset.name.toLowerCase().includes(term);
-        const matchSymbol = asset.symbol.toLowerCase().includes(term);
-        if (!matchName && !matchSymbol) return false;
+      if (term && !asset.name.toLowerCase().includes(term) && !asset.symbol.toLowerCase().includes(term)) {
+        return false;
       }
 
       if (filters.maintenance && !asset.maintenance) return false;
@@ -43,7 +44,7 @@ export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataP
 
       return true;
     });
-  }, [data, filters, debouncedSearch]);
+  }, [data, filters, hasActiveFilters, term]);
 
   const groupedAssets = useMemo<GroupedAssets>(() => {
     const grouped: Record<string, AssetGroup> = {};
@@ -95,36 +96,22 @@ export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataP
   const importantUpdates = useMemo(() => {
     if (!data?.updates) return [];
 
-    const sorted = [...data.updates].sort((a, b) => {
-      const aPinned = Boolean(a.isPinned);
-      const bPinned = Boolean(b.isPinned);
-      if (aPinned !== bPinned) return aPinned ? -1 : 1;
-      return new Date(b.changed_at).getTime() - new Date(a.changed_at).getTime();
-    });
-
     const oneYearAgo = new Date();
-    oneYearAgo.setDate(oneYearAgo.getDate() - 365);
+    const cutoff = oneYearAgo.setDate(oneYearAgo.getDate() - 365);
 
-    const hasActiveFilters = filters.maintenance || filters.tradeOnly || filters.fullyIntegrated
-      || filters.stakeable || filters.newAssets || filters.fusion || filters.limitOrder || filters.margin;
-
-    return sorted.filter(update => {
-      const isRecent = new Date(update.changed_at) > oneYearAgo;
-      const statusToken = getUpdateStatusToken(update.new_status);
-      const isActive = ['scheduled', 'in_progress', 'in progress'].includes(statusToken);
-
-      if (!(isRecent || isActive)) return false;
+    // Filtering preserves the server's pinned-first, newest-first order.
+    return data.updates.filter(update => {
+      if (!(Date.parse(update.changed_at) > cutoff)) {
+        const token = getUpdateStatusToken(update.new_status);
+        if (!['scheduled', 'in_progress', 'in progress'].includes(token)) return false;
+      }
+      if (!term && !hasActiveFilters) return true;
 
       const statusText = statusToText(update.new_status).toLowerCase();
-      const componentName = (update.component_name || '').toLowerCase();
-      const description = (update.description || '').toLowerCase();
-
-      if (debouncedSearch) {
-        const term = debouncedSearch.toLowerCase();
-        const matchName = componentName.includes(term);
-        const matchStatus = statusText.includes(term);
-        const matchDescription = description.includes(term);
-        if (!(matchName || matchStatus || matchDescription)) return false;
+      if (term && !statusText.includes(term)
+        && !update.component_name?.toLowerCase().includes(term)
+        && !update.description?.toLowerCase().includes(term)) {
+        return false;
       }
 
       if (hasActiveFilters) {
@@ -140,7 +127,7 @@ export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataP
 
       return true;
     });
-  }, [data, debouncedSearch, filters]);
+  }, [data, filters, hasActiveFilters, term]);
 
   return {
     groupedAssets,

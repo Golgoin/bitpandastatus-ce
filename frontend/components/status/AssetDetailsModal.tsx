@@ -6,6 +6,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faInfo, faShareNodes, faTimes } from '@fortawesome/free-solid-svg-icons';
 import type { ClientAssetSetting } from '../../lib/asset-transport';
 import type { AssetNetwork } from '../../lib/api';
+import { formatUpdateTime } from '../../lib/update-time';
 import type { UpdateLogWithPin } from '../../lib/contracts';
 import { renderStatusLines, STATUS_SYMBOLS, formatMarginLeverage, formatStakingInterest } from './StatusRenderer';
 
@@ -442,7 +443,7 @@ export default function AssetDetailsModal({
                               ) : null}
                             </td>
                             <td className="px-0.5 pr-2 py-0.5 text-xs sm:text-sm text-right text-nowrap tabular-nums">
-                              {new Date(update.changed_at).toLocaleDateString()} - {new Date(update.changed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {formatUpdateTime(update.changed_at)}
                             </td>
                           </tr>
 
