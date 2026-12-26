@@ -50,7 +50,7 @@ Shared handoff types live in `lib/contracts.ts` (`StatusPageTransport`, `StatusP
   - `scheduled` (except stale scheduled windows)
   - `in_progress` / `in progress`
   - per-component `investigating` / `monitoring`
-- Return order: pinned first (`isPinned: true`), then non-pinned (`isPinned: false`)
+- Return order: pinned first (`isPinned: true`), then non-pinned (`isPinned: false`). Both groups are newest first; normalization sorts the snapshot once and the client preserves this order when filtering.
 
 ## Crawlability Checklist
 

@@ -141,6 +141,7 @@ const applyUpdatePinning = (updates: UpdateLog[]): UpdateLogWithPin[] => {
   );
 
   const pinnedKeys = new Set(pinnedUpdates.map(u => getUpdateKey(u)));
+  // Normalization already orders unpinned updates newest first.
   const otherUpdates = updates.filter(u => !pinnedKeys.has(getUpdateKey(u)));
 
   return [
@@ -153,7 +154,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const data = await getAssetData();
 
   const totalAssets = data?.settings?.length ?? 0;
-  const maintenanceCount = data?.settings?.filter(a => a.maintenance).length ?? 0;
 
   // Get recent updates (last 24 hours)
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -162,10 +162,7 @@ export async function generateMetadata(): Promise<Metadata> {
   ).length ?? 0;
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://your-site.com";
-  const baseTitle = process.env.NEXT_PUBLIC_SITE_NAME ?? "Bitpanda Status - Community Edition";
-  const title = maintenanceCount > 0
-    ? `${baseTitle}`
-    : baseTitle;
+  const title = process.env.NEXT_PUBLIC_SITE_NAME ?? "Bitpanda Status - Community Edition";
 
   const description = `Your community made place to track the status of all ${totalAssets} assets listed on Bitpanda. ${recentUpdates} updates in the last 24h.`;
 
@@ -178,7 +175,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       url: baseUrl,
       type: "website",
-      siteName: baseTitle,
+      siteName: title,
     },
     twitter: {
       card: "summary",

@@ -3,6 +3,7 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBolt, faChevronUp, faInfo } from '@fortawesome/free-solid-svg-icons';
+import { formatUpdateTime } from '../../lib/update-time';
 import type { UpdateLogWithPin } from '../../lib/contracts';
 import { renderStatusLines } from './StatusRenderer';
 
@@ -70,7 +71,7 @@ export default function UpdatesSection({
                         <span>{renderStatusLines(update.new_status)}</span>
                       </td>
                       <td>
-                        {new Date(update.changed_at).toLocaleDateString()} - {new Date(update.changed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatUpdateTime(update.changed_at)}
                       </td>
                     </tr>
 
