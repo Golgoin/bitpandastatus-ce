@@ -34,7 +34,7 @@ async function setup(t, fixture = feeds) {
   }
 
   // Each test starts with an empty module-level cache.
-  const { getAssetData } = await import(`../lib/api.ts?test=${encodeURIComponent(t.name)}`);
+  const { getAssetData, startAssetRefresh } = await import(`../lib/api.ts?test=${encodeURIComponent(t.name)}`);
   let now = 1_000_000;
   const failures = new Set();
   const calls = [];
@@ -49,7 +49,7 @@ async function setup(t, fixture = feeds) {
     return Response.json(fixture[pathname]);
   });
 
-  return { getAssetData, failures, calls, advance: (ms) => { now += ms; } };
+  return { getAssetData, startAssetRefresh, failures, calls, advance: (ms) => { now += ms; } };
 }
 
 test('long and short leverage survive normalization and the SSR transport', async (t) => {
@@ -97,7 +97,7 @@ test('concurrent cold and expired reads each share one refresh', async (t) => {
   advance(1);
   const refreshed = await loadBurst();
   assert.ok(refreshed.every(data => !data.isStale));
-  assert.deepEqual(calls.slice(3), ['/settings', '/updates', '/new']);
+  assert.deepEqual(calls.slice(3), ['/settings', '/updates']);
 });
 
 test('core failure serves a stale snapshot and backs off before retrying', async (t) => {
@@ -108,14 +108,14 @@ test('core failure serves a stale snapshot and backs off before retrying', async
 
   const stale = await getAssetData();
   assert.deepEqual(stale, { ...initial, isStale: true });
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
   failures.clear();
   advance(9_999);
   assert.deepEqual(await getAssetData(), stale);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
   advance(1);
   assert.deepEqual(await getAssetData(), initial);
-  assert.equal(calls.length, 9);
+  assert.equal(calls.length, 7);
 });
 
 test('core failure returns no data on a cold start or once the snapshot is too old', async (t) => {
@@ -133,4 +133,52 @@ test('core failure returns no data on a cold start or once the snapshot is too o
   assert.equal((await getAssetData()).isStale, true);
   advance(1);
   assert.equal(await getAssetData(), null);
+});
+
+test('one background timer warms separate route bundles and reuses badges for five minutes', async (t) => {
+  const fixture = { ...feeds };
+  const { startAssetRefresh, getAssetData, advance, calls } = await setup(t, fixture);
+  const route = await import('../lib/api.ts?route');
+  t.after(() => { delete globalThis.bitpandaStatusCache; });
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  startAssetRefresh();
+  route.startAssetRefresh();
+  assert.deepEqual(calls, ['/settings', '/updates', '/new']);
+  const initial = await route.getAssetData();
+  assert.ok(initial.settings[0].isNew);
+  fixture['/settings'] = [{ ...feeds['/settings'][0], name: 'Updated' }];
+  fixture['/new'] = { data: [] };
+  const tick = async () => {
+    advance(50_000);
+    t.mock.timers.tick(50_000);
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  await tick();
+  assert.equal((await getAssetData()).settings[0].name, 'Updated');
+  for (let i = 0; i < 4; i++) await tick();
+  assert.ok((await route.getAssetData()).settings[0].isNew);
+  assert.equal(calls.filter(path => path === '/new').length, 1);
+  await tick();
+  assert.equal((await route.getAssetData()).settings[0].isNew, false);
+  assert.equal(calls.filter(path => path === '/new').length, 2);
+  assert.equal(calls.filter(path => path === '/settings').length, 7);
+});
+
+test('pending background refresh leaves the previous snapshot readable and marks it stale at 60s', async (t) => {
+  const { startAssetRefresh, getAssetData, advance, calls } = await setup(t);
+  t.after(() => { delete globalThis.bitpandaStatusCache; });
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  startAssetRefresh();
+  const initial = await getAssetData();
+  const pending = Promise.withResolvers();
+  globalThis.fetch.mock.mockImplementationOnce(() => pending.promise);
+  advance(50_000);
+  t.mock.timers.tick(50_000);
+  assert.deepEqual(await getAssetData(), initial);
+  advance(10_000);
+  assert.deepEqual(await getAssetData(), { ...initial, isStale: true });
+  assert.equal(calls.filter(path => path === '/updates').length, 2);
+  pending.resolve(Response.json(feeds['/settings']));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await getAssetData(), initial);
 });

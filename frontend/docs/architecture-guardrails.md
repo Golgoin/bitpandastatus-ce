@@ -21,7 +21,7 @@ Single-source contract for runtime boundaries, SSR/SEO guarantees, and validatio
 ### Server boundary (must stay server-side)
 - `app/page.tsx`: route entry, dynamic mode, metadata generation, data fetch, update pinning, page JSON-LD
 - `app/layout.tsx`: root metadata, organization JSON-LD, optional analytics and `CoffeePopup`
-- `lib/api.ts`: upstream fetches, normalization, and a 60s in-memory cache. Concurrent requests share a refresh. The new-assets feed is optional; core feed failure falls back to a visibly stale snapshot for up to 15 minutes from the last successful refresh.
+- `lib/api.ts`: upstream fetches, normalization, and a 60s in-memory cache. Concurrent requests share a refresh. In opt-in production Node mode, `instrumentation.ts` prewarms one process-wide cache and runs a single 50s timer shared across route bundles. New-asset IDs have a separate five-minute TTL. The new-assets feed is optional; core feed failure falls back to a visibly stale snapshot for up to 15 minutes from the last successful refresh.
 
 ### Client boundary
 - `app/BitpandaStatusClient.tsx`: client shell
