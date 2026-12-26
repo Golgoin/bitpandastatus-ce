@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import StatusIconSprite from "../components/status/StatusIconSprite";
 import CoffeePopup from "../components/CoffeePopup";
 
 
@@ -64,6 +65,7 @@ export default function RootLayout({
         {plausibleEnabled && plausibleDomain ? (
           <script defer data-domain={plausibleDomain} src={plausibleScript}></script>
         ) : null}
+        <StatusIconSprite />
         {showCoffeePopup ? <CoffeePopup /> : null}
         <div className="min-h-screen bg-linear-to-br from-gradient-start to-gradient-end font-sans">
           {children}
