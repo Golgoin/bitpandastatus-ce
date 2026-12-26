@@ -10,6 +10,8 @@ Backend services that monitor Bitpanda asset/status data, store changes in Postg
 - **`src/telegram_bot.py`**: Telegram message formatting and delivery
 - **`src/notifier.py`**: queued Telegram outbox sender worker
 
+API handlers run synchronous PostgreSQL calls in AnyIO worker threads. Each API process admits up to eight concurrent database calls against its ten-connection pool. Additional calls wait asynchronously.
+
 ## Features
 
 - Polling fetchers for:
