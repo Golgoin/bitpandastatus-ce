@@ -668,13 +668,31 @@ class Database:
                 execute_values(cur, update_sql, values)
 
     @classmethod
+    def _fetch_dicts(cls, sql):
+        """Materialize bulk reads without RealDictCursor's per-column overhead."""
+        with cls.get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql)
+                columns = [column.name for column in cur.description]
+                return [dict(zip(columns, row)) for row in cur]
+
+    @classmethod
     @timed_db_operation("get_all_assets", "read")
     def get_all_assets(cls):
-        sql = "SELECT * FROM assets ORDER BY name ASC"
-        with cls.get_conn() as conn:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(sql)
-                return cur.fetchall()
+        # Change detection in the fetcher needs the complete rows.
+        return cls._fetch_dicts("SELECT * FROM assets ORDER BY name ASC")
+
+    @classmethod
+    @timed_db_operation("get_settings_assets", "read")
+    def get_settings_assets(cls):
+        return cls._fetch_dicts("""
+            SELECT pid, name, symbol, asset_type, asset_group,
+                   buy_active, sell_active, withdraw_active, deposit_active,
+                   limit_order_enabled, is_maintenance, is_stakeable, is_fusion_enabled,
+                   staking_interest, max_leverage, max_short_leverage
+            FROM assets
+            ORDER BY name ASC
+        """)
 
     @classmethod
     @timed_db_operation("get_margin_poll_candidates", "read")
@@ -745,7 +763,7 @@ class Database:
     def get_assets_map(cls):
         """Return dict of {pid: full_row_dict} for change detection."""
         rows = cls.get_all_assets()
-        return {r['pid']: dict(r) for r in rows}
+        return {r['pid']: r for r in rows}
 
     @classmethod
     @timed_db_operation("get_networks_catalog", "read")
@@ -757,12 +775,11 @@ class Database:
                 return cur.fetchall()
 
     @classmethod
-    @timed_db_operation("get_networks_map_for_assets", "read")
-    def get_networks_map_for_assets(cls, pids):
-        if not pids:
-            return {}
-
-        sql = """
+    @timed_db_operation("get_settings_networks", "read")
+    def get_settings_networks(cls):
+        # Settings lists every asset. Read the sparse mappings directly instead
+        # of sending the entire asset catalog back to PostgreSQL as an ID list.
+        rows = cls._fetch_dicts("""
             SELECT
                 an.pid,
                 an.network_id,
@@ -781,14 +798,8 @@ class Database:
                 n.logo_dark AS network_logo_dark
             FROM asset_networks an
             LEFT JOIN networks n ON n.id = an.network_id
-            WHERE an.pid = ANY(%s)
             ORDER BY an.pid ASC, n.name ASC, an.network_id ASC
-        """
-
-        with cls.get_conn() as conn:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(sql, (pids,))
-                rows = cur.fetchall()
+        """)
 
         grouped = {}
         for row in rows:

@@ -291,7 +291,7 @@ async def get_internal_broker_catalog():
 @app.get("/api/settings", response_model=List[AssetSettings], response_model_exclude_none=True)
 async def get_settings():
     try:
-        data = await _run_db(Database.get_all_assets)
+        data = await _run_db(Database.get_settings_assets)
         response = []
         bool_fields = [
             "buy_active",
@@ -315,8 +315,7 @@ async def get_settings():
             except (TypeError, ValueError):
                 return True
 
-        pids = [row["pid"] for row in data if row.get("pid")]
-        networks_map = await _run_db(Database.get_networks_map_for_assets, pids)
+        networks_map = await _run_db(Database.get_settings_networks) if data else {}
 
         for row in data:
             item = {
@@ -343,7 +342,7 @@ async def get_settings():
                     integer = int(maximum)
                     item[field] = integer if maximum == integer else float(maximum)
 
-            network_rows = networks_map.get(row["pid"]) or []
+            network_rows = networks_map.get(row["pid"], []) if row["pid"] else []
             if network_rows:
                 networks_payload = []
                 for network_row in network_rows:
