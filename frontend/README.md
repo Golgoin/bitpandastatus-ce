@@ -17,7 +17,7 @@ The Next.js dashboard for Bitpanda Status Community Edition. See the [monorepo o
 - Supports symbol alias links via `/<symbol>` (redirects to `/?details=<symbol>`).
 - Shows available networks per asset (operational/deposit/withdraw flags + thresholds/fees).
 - Provides SSR metadata and JSON-LD for crawlability.
-- Links to the GitHub repository in the footer, independently of the optional X profile.
+- Shows a compact footer with accessible X and GitHub icons alongside the legal links. X is optional and appears when its profile URL is configured.
 
 ## Stack
 - Next.js (App Router), React, and TypeScript
@@ -195,15 +195,15 @@ Use the component layer in `app/globals.css` for new surfaces. `.status-panel` a
 
 Use `.icon-action` for 44px targets and `.load-more` for full-width actions. The title and edition share a line when space permits. The Assets heading counts all matches for the current search and filters, before pagination. Category counts follow their labels without a badge. Maintenance rows use a subtle tint only. In Status Updates, the left-aligned status sits beside the timestamp with room for common labels and their icons on one line. Asset counts use a period as the thousands separator. Category rows share the outer border without additional horizontal padding. Asset tables start with a fixed-width Symbol column followed by a flexible Name column. Equity and Crypto Coin/Token tables show Limit Order availability. Status Updates and asset categories use downward chevrons when collapsed and upward chevrons when open. The neutral search field uses the panel border, a lime magnifier and a full-width filter tray. Selected filters highlight only the checkbox and label. The eight filters use two 32px rows of four inline checkbox-label pairs, or a single row from 56rem. Active filters show the matching asset count and a reset button that preserves search and unrelated URL parameters. Below 40rem, update tables stack date and time and wrap long statuses. Below 28rem, use short visual labels and keep the full accessible names. The entire filter label toggles its checkbox; expandable update rows support Enter and Space. Keep focus visible inside clipped panels. When enabled, the support button follows the content below 80rem rather than covering rows.
 
-## German legal notices
+## English legal notices
 
-Before publishing, review the Austrian templates for your jurisdiction, including the contact retention policy. Set these server variables in `.env.local` or the deployment's external frontend environment, not in Git. **Values are public in rendered HTML.** Use plain text in German:
+Before publishing, review the Austrian templates for your jurisdiction, including the contact retention policy. Set these server variables in `.env.local` or the deployment's external frontend environment, not in Git. **Values are public in rendered HTML.** Use plain text in English. When upgrading from the German pages, translate the address and the hosting, logging and analytics descriptions in the external environment before rollout:
 
 - `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL`: operator's full name, postal address with country, and monitored email.
 - `LEGAL_HOSTING`: provider, processing locations, recipients and any international transfer safeguards.
 - `LEGAL_LOGS`: actual access/error log fields, purposes, recipients and retention periods.
 - `LEGAL_ANALYTICS`: required when Plausible is active. Describe the actual provider, data, purpose, legal basis, storage, transfers and any opt-out.
 
-Restart the frontend after changing these values. If required information is missing, both `/impressum` and `/datenschutz` return 404 and the footer omits both links. Verify both pages before going live. These paths take precedence over asset aliases.
+Restart the frontend after changing these values. If required information is missing, both `/legal-notice` and `/privacy-policy` return 404 and the footer omits both links. Verify both pages before going live. The old `/impressum` and `/datenschutz` links redirect permanently to the English pages. These paths take precedence over asset aliases.
 
 Optional: set `LEGAL_MAIL_FORWARDING=squarespace-mailgun-gmail` only if that exact provider chain handles contact mail. Otherwise adapt the email section to your own providers. Review the private-offer description, donation providers and notice date as well. The operator's place of residence is displayed as supplied in `LEGAL_ADDRESS`; verify whether a full service address is required.
