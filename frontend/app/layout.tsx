@@ -66,9 +66,9 @@ export default function RootLayout({
           <script defer data-domain={plausibleDomain} src={plausibleScript}></script>
         ) : null}
         <StatusIconSprite />
-        {showCoffeePopup ? <CoffeePopup /> : null}
-        <div className="min-h-screen bg-linear-to-br from-gradient-start to-gradient-end font-sans">
-          {children}
+        <div className="min-h-screen bg-canvas">
+          <div className="font-sans">{children}</div>
+          {showCoffeePopup ? <CoffeePopup /> : null}
         </div>
       </body>
     </html>

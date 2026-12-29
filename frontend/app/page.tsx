@@ -231,7 +231,7 @@ export default async function BitpandaStatusPage(props: {
     : null;
 
   if (!transformed) {
-    return <div className="max-w-7xl mx-auto p-4 text-white">Failed to load data</div>;
+    return <div className="max-w-4xl mx-auto px-2 py-2 min-[22rem]:px-3 sm:px-4 text-ink">Failed to load data</div>;
   }
 
   // JSON-LD structured data
@@ -281,11 +281,11 @@ export default async function BitpandaStatusPage(props: {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       {data?.isStale && (
-        <p role="status" className="mx-auto max-w-4xl px-4 pt-3 text-center text-sm text-yellow-200">
+        <p role="status" className="mx-auto max-w-4xl px-2 min-[22rem]:px-3 sm:px-4 pt-2 text-center text-sm text-action">
           Live data is temporarily unavailable. Showing the last known status.
         </p>
       )}
-      <Suspense fallback={<div className="max-w-7xl mx-auto p-4 text-white">Loading...</div>}>
+      <Suspense fallback={<div className="max-w-4xl mx-auto px-2 py-2 min-[22rem]:px-3 sm:px-4 text-ink">Loading...</div>}>
         <BitpandaStatusClient
           data={transformed}
           searchParams={searchParams}

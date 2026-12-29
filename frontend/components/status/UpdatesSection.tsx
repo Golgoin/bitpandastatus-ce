@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBolt, faChevronUp, faInfo } from '@fortawesome/free-solid-svg-icons';
-import { formatUpdateTime } from '../../lib/update-time';
+import { faClockRotateLeft, faChevronDown, faInfo } from '@fortawesome/free-solid-svg-icons';
+import UpdateTime from './UpdateTime';
 import type { UpdateLogWithPin } from '../../lib/contracts';
 import { renderStatusLines } from './StatusRenderer';
 
@@ -27,20 +27,20 @@ export default function UpdatesSection({
   if (updates.length === 0) return null;
 
   return (
-    <section aria-label="Recent status updates" className="group bg-neutrals-card_fill_primary/30 border border-roadmap-border border-l-4 border-l-roadmap-ongoing hover:border-l-roadmap-ongoing-hover rounded-lg overflow-hidden">
+    <section aria-label="Status Updates" className="status-panel overflow-hidden">
       <details open className="group">
-        <summary className="flex items-center p-3 cursor-pointer list-none hover:bg-neutrals-card_fill_secondary transition-colors select-none">
-          <span className="text-xs font-bold items-center text-center justify-center mr-1">
-            <FontAwesomeIcon icon={faBolt} className="text-roadmap-ongoing-hover" />
+        <summary className="panel-heading">
+          <span className="text-xs font-bold">
+            <FontAwesomeIcon icon={faClockRotateLeft} className="text-brand" />
           </span>
-          <div className="flex items-center gap-2 grow">
-            <span className="text-sm sm:text-base text-white font-bold">Asset and Component Updates</span>
+          <div className="flex items-center gap-2 min-w-0 wrap-anywhere grow">
+            <span className="text-sm sm:text-base text-ink font-bold">Status Updates</span>
           </div>
-          <span className="text-platinum-gray text-sm group-open:rotate-180 transition-transform"><FontAwesomeIcon icon={faChevronUp} /></span>
+          <span className="text-muted text-sm group-open:rotate-180 transition-transform"><FontAwesomeIcon icon={faChevronDown} /></span>
         </summary>
 
-        <div className="overflow-x-auto max-h-80 border-t border-roadmap-border">
-          <table className="updates-table" aria-label="Asset and component status updates">
+        <div className="overflow-x-auto max-h-80 border-t border-edge">
+          <table className="status-table updates-table" aria-label="Asset and component status updates">
             <thead>
               <tr>
                 <th>Asset/Component</th>
@@ -48,36 +48,44 @@ export default function UpdatesSection({
                 <th>Changed at</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-roadmap-border">
+            <tbody>
               {updates.slice(0, visibleUpdatesCount).map((update, index) => {
                 const hasDescription = Boolean(update.description && update.description.trim() !== '');
 
                 return (
                   <React.Fragment key={index}>
                     <tr
-                      className={hasDescription ? 'cursor-pointer' : undefined}
+                      className={hasDescription ? 'group/update' : undefined}
+                      tabIndex={hasDescription ? 0 : undefined}
+                      aria-expanded={hasDescription ? expandedUpdates.has(index) : undefined}
+                      onKeyDown={(event) => {
+                        if (hasDescription && (event.key === 'Enter' || event.key === ' ')) {
+                          event.preventDefault();
+                          onToggleUpdate(index);
+                        }
+                      }}
                       onClick={() => hasDescription && onToggleUpdate(index)}
                     >
                       <td>
                         {update.isPinned && <span className="mr-1" aria-label="Pinned update">📌</span>}
                         {update.component_name}
                         {hasDescription && (
-                          <span className="ml-1 text-platinum-gray group-hover:text-grass-stain-green" title="Show description">
+                          <span className="ml-1 text-muted group-hover/update:text-brand" title="Show description">
                             <FontAwesomeIcon icon={faInfo} />
                           </span>
                         )}
                       </td>
                       <td>
-                        <span>{renderStatusLines(update.new_status)}</span>
+                        {renderStatusLines(update.new_status)}
                       </td>
                       <td>
-                        {formatUpdateTime(update.changed_at)}
+                        <UpdateTime changedAt={update.changed_at} />
                       </td>
                     </tr>
 
                     {hasDescription && expandedUpdates.has(index) && (
-                      <tr className="update-description bg-neutrals-card_fill_secondary/30">
-                        <td colSpan={3} className="px-3 py-1 text-xs sm:text-sm text-platinum-gray text-left">
+                      <tr className="update-description bg-inset">
+                        <td colSpan={3} className="text-xs sm:text-sm text-muted text-left">
                           {(update.description || '').split(/<BR>/i).map((line, lineIndex) => (
                             <React.Fragment key={lineIndex}>
                               {lineIndex > 0 && <br />}
@@ -94,14 +102,9 @@ export default function UpdatesSection({
           </table>
 
           {updates.length > visibleUpdatesCount && (
-            <div className="p-1 border-t border-roadmap-border text-center">
-              <button
-                onClick={onLoadAll}
-                className="text-sm text-grass-stain-green hover:text-roadmap-upcoming-hover transition-colors cursor-pointer"
-              >
-                Load all ({updates.length - visibleUpdatesCount} more)
-              </button>
-            </div>
+            <button onClick={onLoadAll} className="load-more">
+              Load all ({updates.length - visibleUpdatesCount} more)
+            </button>
           )}
         </div>
       </details>

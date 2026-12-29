@@ -1,64 +1,34 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --grass-stain-green: #d4fd35;
-  --grass-stain-green-dark: #d5fd3586;
-  --platinum-gray: #bdbdbd;
-  --deep-evergreen: #1e3930;
-  --obsidian-forest: #01201a;
-  --roadmap-upcoming: #92400e;
-  --roadmap-upcoming-hover: #d97706;
-  --roadmap-ongoing: #d5fd3586;
-  --roadmap-ongoing-hover: #d4fd35;
-  --roadmap-done: #14532d;
-  --roadmap-done-hover: #a5d6a7;
-	--roadmap-background: #2a2a2a;
-	--roadmap-border: #404040;
-  --negative-red: #ff4d4d;
-  --gradient-end: #0A0A0A;
-  --colors-neutrals-card_fill_primary: rgba(19, 20, 23, 1);
-  --colors-neutrals-card_fill_secondary: rgba(34, 34, 34, 1);    
-  --colors-screen_background-primary: rgba(5, 5, 5, 1);
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-grass-stain-green: var(--grass-stain-green);
-  --color-platinum-gray: var(--platinum-gray);
-  --color-deep-evergreen: var(--deep-evergreen);
-  --color-obsidian-forest: var(--obsidian-forest);
-  --color-gradient-start: var(--obsidian-forest);
-  --color-gradient-end: var(--gradient-end);
-  --color-roadmap-upcoming: var(--roadmap-upcoming);
-  --color-roadmap-upcoming-hover: var(--roadmap-upcoming-hover);
-  --color-roadmap-ongoing: var(--roadmap-ongoing);
-  --color-roadmap-ongoing-hover: var(--roadmap-ongoing-hover);
-  --color-roadmap-done: var(--roadmap-done);
-  --color-roadmap-done-hover: var(--roadmap-done-hover);
-  --color-roadmap-background: var(--roadmap-background);
-  --color-roadmap-border: var(--roadmap-border);
-  --color-negative-red: var(--negative-red);
-  --color-neutrals-card_fill_primary: var(--colors-neutrals-card_fill_primary);
-  --color-neutrals-card_fill_secondary: var(--colors-neutrals-card_fill_secondary);
-  --color-screen_background-primary: var(--colors-screen_background-primary);
+/* Neutral Dark: surfaces establish hierarchy; accents identify actions and status. */
+@theme {
+  --color-canvas: #0b0b0d;
+  --color-panel: #141416;
+  --color-inset: #1c1c1f;
+  --color-hover: #232326;
+  --color-edge: #2a2a2e;
+  --color-divider: #222225;
+  --color-control: #73737d;
+  --color-ink: #f4f4f5;
+  --color-count: #c4c4cc;
+  --color-muted: #a1a1aa;
+  --color-brand: #d4fd35;
+  --color-action: #f6a858;
+  --color-asset: #87cba5;
+  --color-staking: #97bdf4;
+  --color-unavailable: #c28f92;
   --breakpoint-xs: 30rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  color-scheme: dark;
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -73,12 +43,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--deep-evergreen);
+  background-color: var(--color-control);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--grass-stain-green);
+  background-color: var(--color-muted);
 }
 
 /* Utility to hide scrollbar */
@@ -91,83 +61,170 @@ body {
   scrollbar-width: none;  /* Firefox */
 }
 
-/* Keep repeated table styles out of the server-rendered rows. */
+/* One content edge across panel headings, controls and table columns. */
 @layer components {
-  .asset-table,
-  .updates-table {
-    @apply w-full text-left text-sm text-platinum-gray;
+  .status-panel, .dialog-panel {
+    --inset: 0.75rem;
+    @apply min-w-0 rounded-xl border border-edge bg-panel;
   }
 
-  .asset-table thead,
-  .updates-table thead {
-    @apply sticky top-0 z-10 border-b border-roadmap-border bg-neutrals-card_fill_primary text-xs text-platinum-gray;
+  @media (width < 22rem) {
+    .status-panel, .dialog-panel { --inset: 0.5rem; }
+  }
+
+  @media (width >= 40rem) {
+    .status-panel, .dialog-panel { --inset: 1rem; }
+  }
+
+  .search-bar {
+    @apply relative z-1 flex items-center rounded-xl bg-hover transition-shadow;
+    box-shadow: inset 0 0 0 1px var(--color-edge);
+  }
+
+  .search-bar:focus-within {
+    box-shadow: inset 0 0 0 2px var(--color-control);
+  }
+
+  .search-bar .icon-action {
+    @apply focus-visible:-outline-offset-4 focus-visible:outline-ink;
+  }
+
+  /* Tuck the tray under the search bar and keep the original filter alignment. */
+  .filter-tray {
+    @apply -mt-3 rounded-t-none border-t-0 px-(--inset) pt-4 pb-1;
+  }
+
+  .filter-tray > .filter-grid + div {
+    @apply mt-1;
+  }
+
+  .filter-grid {
+    @apply grid grid-cols-[repeat(4,auto)] gap-x-1 min-[34rem]:grid-cols-4 sm:gap-x-2;
+  }
+
+  @media (width >= 56rem) {
+    .filter-grid { grid-template-columns: repeat(8, auto); }
+  }
+
+  .panel-heading {
+    @apply flex min-h-10 items-center gap-2 border-edge px-(--inset) py-2;
+  }
+
+  summary.panel-heading {
+    @apply cursor-pointer list-none select-none transition-colors hover:bg-hover;
+  }
+
+  .count-badge {
+    @apply min-w-11 shrink-0 rounded-md bg-asset/10 px-2 py-1 text-center text-xs font-bold text-asset;
+  }
+
+  .dialog-overlay {
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4;
+  }
+
+  .dialog-panel {
+    @apply max-h-full w-full;
+  }
+
+  /* Each setting group has four cells, wrapping into two rows on phones. */
+  .setting-grid > :not(:last-child) { @apply border-r; }
+  @media (width < 30rem) {
+    .setting-grid > :nth-child(even) { @apply border-r-0; }
+    .setting-grid > :nth-child(n+3) { @apply border-t; }
+  }
+
+  .icon-action {
+    @apply inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink;
+  }
+
+  :where(button, a, summary, input, tr[tabindex]):focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  .filter-option:has(:focus-visible) {
+    @apply outline-2 outline-action -outline-offset-1;
+  }
+
+  :is(summary, tr[tabindex], .load-more):focus-visible {
+    @apply -outline-offset-2;
+  }
+
+  .load-more {
+    @apply min-h-9 w-full cursor-pointer border-t border-edge px-3 py-2 text-sm text-ink transition-colors hover:bg-hover;
+  }
+
+  /* Keep repeated styles out of the server-rendered rows. */
+  .status-table {
+    @apply w-full text-left text-sm text-muted;
+  }
+
+  .status-table thead {
+    @apply sticky top-0 z-10 bg-inset text-xs text-muted;
+    box-shadow: inset 0 -1px var(--color-edge);
+  }
+
+  .status-table tbody {
+    @apply divide-y divide-divider;
+  }
+
+  .status-table :is(th, td) {
+    @apply px-1 py-1 sm:px-2;
+  }
+
+  .status-table :is(th, td):first-child { padding-left: var(--inset); }
+  .status-table :is(th, td):last-child { padding-right: var(--inset); }
+  .status-table td[colspan] { @apply whitespace-normal wrap-anywhere; }
+
+  .status-table tr[tabindex] {
+    @apply cursor-pointer scroll-mt-12 transition-colors hover:bg-hover;
   }
 
   .asset-table tr.maintenance {
-    @apply bg-orange-900/10;
-  }
-
-  .asset-table tbody tr,
-  .updates-table tbody tr:not(.update-description) {
-    @apply transition-colors hover:bg-neutrals-card_fill_secondary/50;
-  }
-
-  .asset-table tbody tr {
-    @apply cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grass-stain-green;
-  }
-
-  .asset-table th {
-    @apply p-0.5;
+    @apply bg-action/5;
   }
 
   .asset-table td {
-    @apply p-1 text-xs sm:text-sm;
+    @apply text-xs sm:text-sm;
   }
 
-  .asset-table td:first-child {
-    @apply wrap-anywhere;
+  /* Only Name flexes. Keep Symbol aligned even in groups with extra status columns. */
+  .asset-table { @apply table-fixed; }
+  .asset-table th:first-child { width: calc(3rem + var(--inset)); }
+  @media (width >= 30rem) {
+    .asset-table th:first-child { @apply w-16 sm:w-20; }
   }
-
-  .asset-table td:nth-child(2) {
-    @apply font-mono;
+  .asset-table td:first-child { @apply font-mono; }
+  .asset-table td:nth-child(-n+2) { @apply wrap-anywhere; }
+  .asset-table th:nth-child(n+3) { @apply w-7 xs:w-9 sm:w-12 md:w-16; }
+  .asset-table th:nth-child(7) { @apply w-8 xs:w-10 sm:w-12 md:w-16; }
+  .asset-table th:last-child { width: calc(2.625rem + var(--inset)); }
+  .asset-table th[title] { @apply w-[1.125rem] xs:w-7 sm:w-10 md:w-16; }
+  @media (width >= 40rem) {
+    .asset-table th:last-child { @apply w-16 md:w-20; }
   }
-
-  /* All columns after name and symbol are status indicators. */
-  .asset-table :is(th, td):nth-child(n+3) {
-    @apply text-center;
+  @media (width < 30rem) {
+    .asset-table :is(th, td):nth-child(n+3) { @apply pl-0.5; }
+    .asset-table :is(th, td):not(:last-child) { @apply pr-0.5; }
+    .asset-table :is(th, td):nth-child(2) { @apply pl-1; }
   }
+  .asset-table :is(th, td):nth-child(n+3) { @apply text-center; }
+  .asset-table td:nth-child(2) .inline-flex { @apply justify-start; }
 
-  .updates-table th {
-    @apply p-1;
+  /* Keep the timestamp as narrow as its longest line. Other cells can wrap. */
+  .updates-table :is(th, td) { @apply wrap-anywhere; }
+  .updates-table :is(th, td):last-child:not([colspan]) {
+    @apply w-px whitespace-nowrap text-right tabular-nums;
   }
-
-  .updates-table td:not([colspan]) {
-    @apply px-0.5 py-1;
+  .updates-table td { @apply text-xs sm:text-sm; }
+  /* Fit common labels plus their icon; only long messages need to wrap. */
+  .updates-table :is(th, td):nth-child(2):not(:last-child) {
+    @apply w-36 text-left text-pretty sm:w-44;
   }
+  .status-table td [role="img"] { @apply inline-flex items-center align-middle; }
+  .status-table td { @apply align-middle; }
 
-  .updates-table td:not(:first-child) {
-    @apply text-nowrap;
-  }
-
-  .updates-table td:nth-child(2) > span {
-    @apply rounded text-xs sm:text-sm;
-  }
-
-  .updates-table :is(th, td):nth-child(3) {
-    @apply text-right;
-  }
-
-  .updates-table td:nth-child(3) {
-    @apply text-xs tabular-nums sm:text-sm;
-  }
-
-  .asset-table th:first-child,
-  .updates-table th:first-child {
-    @apply pl-2;
-  }
-
-  .asset-table td:first-child,
+  .asset-table td:nth-child(2),
   .updates-table td:first-child:not([colspan]) {
-    @apply pl-2 text-xs font-medium text-white sm:text-sm;
+    @apply text-xs font-medium text-ink sm:text-sm;
   }
 }

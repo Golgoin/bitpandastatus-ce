@@ -14,26 +14,41 @@ function statusIcon(id: string, label: string, color: string) {
   );
 }
 
-const unavailable = statusIcon('unavailable', 'Unavailable', 'text-red-500');
+const unavailable = statusIcon('unavailable', 'Unavailable', 'text-unavailable');
 
 export const STATUS_SYMBOLS: Record<string, React.ReactNode> = {
-  true: statusIcon('available', 'Available', 'text-grass-stain-green'),
+  true: statusIcon('available', 'Available', 'text-asset'),
   false: unavailable,
   null: unavailable,
 };
 
 const MAINTENANCE_SYMBOLS = {
-  true: statusIcon('maintenance', 'Maintenance', 'text-orange-400'),
-  false: statusIcon('complete', 'Maintenance complete', 'text-grass-stain-green'),
+  true: statusIcon('maintenance', 'Maintenance', 'text-action'),
+  false: statusIcon('complete', 'Maintenance complete', 'text-asset'),
 };
 
 const stakingInterestFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
-export const formatMarginLeverage = (long: number, short?: number) => {
-  if (short !== undefined && short > 0) {
-    return long > 0 ? `Long x${long} · Short x${short}` : `Short x${short}`;
-  }
-  return long > 0 ? `Long x${long}` : null;
+function leverageLabel(direction: 'Long' | 'Short', value: number) {
+  const color = direction === 'Long' ? 'text-asset' : 'text-unavailable';
+  return (
+    <span title={direction} className={`inline-flex items-center gap-1 whitespace-nowrap ${color}`}>
+      <svg className="h-[1em] w-[1.125em]" aria-hidden="true">
+        <use href={`#status-${direction.toLowerCase()}`} />
+      </svg>
+      <span className="sr-only">{direction} </span>x{value}
+    </span>
+  );
+}
+
+export const formatMarginLeverage = (long: number, short = 0) => {
+  if (!(long > 0 || short > 0)) return null;
+  return (
+    <span className="inline-flex max-w-full flex-wrap justify-center gap-x-2 align-middle tabular-nums">
+      {long > 0 && leverageLabel('Long', long)}
+      {short > 0 && leverageLabel('Short', short)}
+    </span>
+  );
 };
 
 export const formatStakingInterest = (value: number) => {

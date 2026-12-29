@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faInfo, faShareNodes, faTimes } from '@fortawesome/free-solid-svg-icons';
 import type { ClientAssetSetting } from '../../lib/asset-transport';
 import type { AssetNetwork } from '../../lib/api';
-import { formatUpdateTime } from '../../lib/update-time';
+import UpdateTime from './UpdateTime';
 import type { UpdateLogWithPin } from '../../lib/contracts';
 import { renderStatusLines, STATUS_SYMBOLS, formatMarginLeverage, formatStakingInterest } from './StatusRenderer';
 
@@ -44,7 +44,7 @@ const BOOLEAN_SETTING_KEYS: Array<keyof ClientAssetSetting> = [
 const formatAssetSettingValue = (key: keyof ClientAssetSetting, value: ClientAssetSetting[keyof ClientAssetSetting]) => {
   if (key === 'stakeable' && typeof value === 'number') {
     const formatted = formatStakingInterest(value);
-    return formatted ?? STATUS_SYMBOLS.false;
+    return formatted ? <span className="text-staking">{formatted}</span> : STATUS_SYMBOLS.false;
   }
 
   if (BOOLEAN_SETTING_KEYS.includes(key)) {
@@ -263,7 +263,7 @@ export default function AssetDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3"
+      className="dialog-overlay"
       onClick={onClose}
     >
       <div
@@ -272,20 +272,20 @@ export default function AssetDetailsModal({
         aria-modal="true"
         aria-labelledby="asset-details-title"
         tabIndex={-1}
-        className="w-[96vw] md:w-[88vw] xl:w-[78vw] max-w-[640px] max-h-[92vh] bg-neutrals-card_fill_primary border border-roadmap-border rounded-xl shadow-2xl overflow-hidden"
+        className="dialog-panel flex max-w-[640px] flex-col overflow-y-auto"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={`flex items-start justify-between p-4 border-b border-roadmap-border ${asset.maintenance ? 'bg-orange-900/10' : ''}`}>
+        <div className={`flex items-start justify-between gap-2 shrink-0 px-(--inset) py-2 wrap-anywhere border-b border-edge ${asset.maintenance ? 'bg-action/5' : ''}`}>
           <div>
-            <h2 id="asset-details-title" className="text-xl sm:text-2xl font-bold text-white">
-              {asset.name} <span className="text-grass-stain-green">({asset.symbol})</span>
+            <h2 id="asset-details-title" className="text-xl sm:text-2xl font-bold text-ink">
+              {asset.name} <span className="text-asset">({asset.symbol})</span>
               {asset.maintenance ? <span className="ml-2" title="Maintenance">🚧</span> : null}
-              {asset.isNew ? <span className="ml-2 text-xs bg-blue-600 text-white px-1 rounded align-middle" title="New asset">NEW</span> : null}
+              {asset.isNew ? <span className="ml-2 text-xs bg-brand/10 text-brand px-1 rounded align-middle" title="New asset">NEW</span> : null}
             </h2>
-            <p className="text-xs sm:text-sm text-platinum-gray mt-1">
-              Type: <span className="text-white">{formatTypeName(asset.asset_type_name)}</span>
-              <span className="mx-2 text-roadmap-border">•</span>
-              Group: <span className="text-white">{formatGroupName(asset.asset_group_name)}</span>
+            <p className="text-xs sm:text-sm text-muted mt-1">
+              Type: <span className="text-ink">{formatTypeName(asset.asset_type_name)}</span>
+              <span className="mx-2 text-control">•</span>
+              Group: <span className="text-ink">{formatGroupName(asset.asset_group_name)}</span>
             </p>
           </div>
 
@@ -294,7 +294,7 @@ export default function AssetDetailsModal({
               type="button"
               aria-label="Share asset details"
               title="Share"
-              className="text-platinum-gray hover:text-white transition-colors cursor-pointer p-2"
+              className="icon-action"
               onClick={shareDetails}
             >
               <FontAwesomeIcon icon={faShareNodes} />
@@ -304,7 +304,7 @@ export default function AssetDetailsModal({
               ref={closeButtonRef}
               type="button"
               aria-label="Close asset details"
-              className="text-platinum-gray hover:text-white transition-colors cursor-pointer p-2"
+              className="icon-action"
               onClick={onClose}
             >
               <FontAwesomeIcon icon={faTimes} />
@@ -313,25 +313,25 @@ export default function AssetDetailsModal({
         </div>
 
         {shareFeedback ? (
-          <p role="status" aria-live="polite" className="px-4 pt-2 text-xs text-grass-stain-green">
+          <p role="status" aria-live="polite" className="px-(--inset) py-2 text-xs text-brand">
             {shareFeedback}
           </p>
         ) : null}
 
-        <div className="overflow-y-auto max-h-[calc(92vh-88px)]">
-          <section className="bg-neutrals-card_fill_primary/10 border-b border-roadmap-border overflow-hidden">
+        <div className="min-h-24 overflow-y-auto">
+          <section className="border-b border-edge last:border-b-0">
             {ASSET_SETTING_ROWS.map((rowItems, rowIndex) => (
               <div
                 key={`asset-settings-row-${rowIndex}`}
-                className={`grid grid-cols-4 ${rowIndex > 0 ? 'border-t border-roadmap-border/60' : ''}`}
+                className={`setting-grid grid grid-cols-2 xs:grid-cols-4 ${rowIndex > 0 ? 'border-t border-divider' : ''}`}
               >
-                {rowItems.map(({ key, label }, index) => (
+                {rowItems.map(({ key, label }) => (
                   <div
                     key={String(key)}
-                    className={`p-2 text-center ${index < rowItems.length - 1 ? 'border-r border-roadmap-border/60' : ''}`}
+                    className="border-divider px-2 py-1 text-center"
                   >
-                    <div className="text-[11px] uppercase tracking-wide text-platinum-gray">{label}</div>
-                    <div className="text-sm text-white mt-1">
+                    <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
+                    <div className="text-sm text-ink">
                       {key === 'margin'
                         ? formatMarginLeverage(asset.margin, asset.short_margin) ?? STATUS_SYMBOLS.false
                         : formatAssetSettingValue(key, asset[key])}
@@ -343,34 +343,34 @@ export default function AssetDetailsModal({
           </section>
 
           {networks.length > 0 ? (
-            <section className="bg-neutrals-card_fill_primary/10 border-b border-roadmap-border overflow-hidden">
-              <div className="flex items-center px-3 py-2 border-b border-roadmap-border">
-                <span className="text-xs w-9 text-center font-bold px-2 py-0.5 rounded mr-3 bg-deep-evergreen text-grass-stain-green">
+            <section className="border-b border-edge last:border-b-0">
+              <div className="panel-heading border-b">
+                <span className="count-badge">
                   {networks.length}
                 </span>
-                <span className="text-sm sm:text-base text-white font-bold">Available Networks</span>
+                <span className="text-sm sm:text-base text-ink font-bold">Available Networks</span>
               </div>
 
-              <div className="overflow-x-auto overflow-y-auto max-h-[28vh] bg-neutrals-card_fill_primary/10">
-                <table className="w-full text-xs sm:text-sm text-platinum-gray" aria-label="Available asset networks">
-                  <thead className="text-xs border-b border-roadmap-border sticky top-0 bg-neutrals-card_fill_primary z-10">
+              <div className="overflow-x-auto overflow-y-auto max-h-[28vh]">
+                <table className="status-table text-xs sm:text-sm" aria-label="Available asset networks">
+                  <thead>
                     <tr>
-                      <th className="p-0.5 pl-2 text-left">Network</th>
-                      <th className="p-0.5 text-center" title="Deposit allowed" aria-label="Deposit allowed">Dep</th>
-                      <th className="p-0.5 text-center" title="Withdraw allowed" aria-label="Withdraw allowed">Wdr</th>
-                      <th className="p-0.5 text-right">Min dep.</th>
-                      <th className="p-0.5 text-right">Dep fee</th>
-                      <th className="p-0.5 text-right">Free dep.</th>
-                      <th className="p-0.5 text-right">Min wdr.</th>
-                      <th className="p-0.5 text-right">Wdr fee</th>
-                      <th className="p-0.5 text-right whitespace-nowrap" title={`Maximum per withdrawal (${asset.symbol})`} aria-label={`Maximum per withdrawal (${asset.symbol})`}>Max wdr.</th>
-                      <th className="p-0.5 pr-2 text-right whitespace-nowrap" title={`Maximum withdrawal over 24 hours (${asset.symbol})`} aria-label={`Maximum withdrawal over 24 hours (${asset.symbol})`}>24h max</th>
+                      <th className="text-left">Network</th>
+                      <th className="text-center" title="Deposit allowed" aria-label="Deposit allowed">Dep</th>
+                      <th className="text-center" title="Withdraw allowed" aria-label="Withdraw allowed">Wdr</th>
+                      <th className="text-right">Min dep.</th>
+                      <th className="text-right">Dep fee</th>
+                      <th className="text-right">Free dep.</th>
+                      <th className="text-right">Min wdr.</th>
+                      <th className="text-right">Wdr fee</th>
+                      <th className="text-right whitespace-nowrap" title={`Maximum per withdrawal (${asset.symbol})`} aria-label={`Maximum per withdrawal (${asset.symbol})`}>Max wdr.</th>
+                      <th className="text-right whitespace-nowrap" title={`Maximum withdrawal over 24 hours (${asset.symbol})`} aria-label={`Maximum withdrawal over 24 hours (${asset.symbol})`}>24h max</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-roadmap-border/50">
+                  <tbody>
                     {networks.map((network) => (
-                      <tr key={network.id} className="hover:bg-neutrals-card_fill_secondary/30 transition-colors">
-                        <td className="px-0.5 pl-2 py-0.5 text-white min-w-[140px]">
+                      <tr key={network.id} className="hover:bg-inset transition-colors">
+                        <td className="text-ink min-w-[140px]">
                           <div className="flex items-center gap-2">
                             {network.logo_dark ? (
                               <Image
@@ -383,19 +383,19 @@ export default function AssetDetailsModal({
                             ) : null}
                             <span className="truncate">{network.name}</span>
                             {network.is_default ? (
-                              <span className="shrink-0 rounded bg-deep-evergreen px-1.5 py-0.5 text-xs text-grass-stain-green">Default</span>
+                              <span className="shrink-0 rounded bg-asset/10 px-1.5 py-0.5 text-xs text-asset">Default</span>
                             ) : null}
                           </div>
                         </td>
-                        <td className="p-0.5 text-center">{formatNetworkSettingValue('is_deposit_allowed', network.is_deposit_allowed)}</td>
-                        <td className="p-0.5 text-center">{formatNetworkSettingValue('is_withdraw_allowed', network.is_withdraw_allowed)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums">{formatNetworkSettingValue('minimum_deposit_amount', network.minimum_deposit_amount)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums">{formatNetworkSettingValue('wallet_deposit_fee', network.wallet_deposit_fee)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums">{formatNetworkSettingValue('free_deposit_min_threshold', network.free_deposit_min_threshold)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums">{formatNetworkSettingValue('minimum_withdrawal_amount', network.minimum_withdrawal_amount)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums">{formatNetworkSettingValue('wallet_withdrawal_fee', network.wallet_withdrawal_fee)}</td>
-                        <td className="p-0.5 text-right text-white tabular-nums whitespace-nowrap">{formatWithdrawalCap(network.max_withdrawal_amount)}</td>
-                        <td className="px-0.5 pr-2 py-0.5 text-right text-white tabular-nums whitespace-nowrap">{formatWithdrawalCap(network.max_withdrawal_amount_24h)}</td>
+                        <td className="text-center">{formatNetworkSettingValue('is_deposit_allowed', network.is_deposit_allowed)}</td>
+                        <td className="text-center">{formatNetworkSettingValue('is_withdraw_allowed', network.is_withdraw_allowed)}</td>
+                        <td className="text-right text-ink tabular-nums">{formatNetworkSettingValue('minimum_deposit_amount', network.minimum_deposit_amount)}</td>
+                        <td className="text-right text-ink tabular-nums">{formatNetworkSettingValue('wallet_deposit_fee', network.wallet_deposit_fee)}</td>
+                        <td className="text-right text-ink tabular-nums">{formatNetworkSettingValue('free_deposit_min_threshold', network.free_deposit_min_threshold)}</td>
+                        <td className="text-right text-ink tabular-nums">{formatNetworkSettingValue('minimum_withdrawal_amount', network.minimum_withdrawal_amount)}</td>
+                        <td className="text-right text-ink tabular-nums">{formatNetworkSettingValue('wallet_withdrawal_fee', network.wallet_withdrawal_fee)}</td>
+                        <td className="text-right text-ink tabular-nums whitespace-nowrap">{formatWithdrawalCap(network.max_withdrawal_amount)}</td>
+                        <td className="text-right text-ink tabular-nums whitespace-nowrap">{formatWithdrawalCap(network.max_withdrawal_amount_24h)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -404,26 +404,26 @@ export default function AssetDetailsModal({
             </section>
           ) : null}
 
-          <section className="bg-neutrals-card_fill_primary/10 border-b border-roadmap-border overflow-hidden">
-            <div className="flex items-center px-3 py-2 border-b border-roadmap-border">
-              <span className="text-xs w-9 text-center font-bold px-2 py-0.5 rounded mr-3 bg-deep-evergreen text-grass-stain-green">
+          <section className="border-b border-edge last:border-b-0">
+            <div className="panel-heading border-b">
+              <span className="count-badge">
                 {updates.length}
               </span>
-              <span className="text-sm sm:text-base text-white font-bold">Associated Updates</span>
+              <span className="text-sm sm:text-base text-ink font-bold">Associated Updates</span>
             </div>
 
-            <div className="overflow-x-auto overflow-y-auto max-h-[24vh] bg-neutrals-card_fill_primary/10">
+            <div className="overflow-x-auto overflow-y-auto max-h-[24vh]">
               {updates.length === 0 ? (
-                <div className="text-sm text-platinum-gray py-8 text-center">No updates found for this asset.</div>
+                <div className="text-sm text-muted py-4 text-center">No updates found for this asset.</div>
               ) : (
-                <table className="w-full text-left text-sm text-platinum-gray" aria-label="Associated asset updates">
-                  <thead className="text-xs text-platinum-gray border-b border-roadmap-border sticky top-0 bg-neutrals-card_fill_primary z-10">
+                <table className="status-table updates-table" aria-label="Associated asset updates">
+                  <thead>
                     <tr>
-                      <th className="p-0.5 pl-2">New Status</th>
-                      <th className="p-0.5 pr-2 text-right">Changed at</th>
+                      <th>New Status</th>
+                      <th className="text-right">Changed at</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-roadmap-border/50">
+                  <tbody>
                     {updates.map((update, index) => {
                       const isMultiAssetsUpdate = /^multiple assets/i.test((update.component_name || '').trim());
                       const hasDescription = !isMultiAssetsUpdate && Boolean(update.description && update.description.trim() !== '');
@@ -431,25 +431,33 @@ export default function AssetDetailsModal({
                       return (
                         <React.Fragment key={`${update.update_id ?? 'update'}-${update.changed_at}-${index}`}>
                           <tr
-                            className={`hover:bg-neutrals-card_fill_secondary/50 transition-colors ${hasDescription ? 'cursor-pointer' : ''}`}
+                            className={hasDescription ? 'group/update' : undefined}
+                            tabIndex={hasDescription ? 0 : undefined}
+                            aria-expanded={hasDescription ? expandedUpdates.has(index) : undefined}
+                            onKeyDown={(event) => {
+                              if (hasDescription && (event.key === 'Enter' || event.key === ' ')) {
+                                event.preventDefault();
+                                toggleUpdate(index);
+                              }
+                            }}
                             onClick={() => hasDescription && toggleUpdate(index)}
                           >
-                            <td className="px-0.5 pl-2 py-0.5 text-nowrap">
-                              <span className="rounded text-xs sm:text-sm">{renderStatusLines(update.new_status)}</span>
+                            <td>
+                              {renderStatusLines(update.new_status)}
                               {hasDescription ? (
-                                <span className="ml-1 text-platinum-gray" title="Show description">
+                                <span className="ml-1 text-muted group-hover/update:text-brand" title="Show description">
                                   <FontAwesomeIcon icon={faInfo} />
                                 </span>
                               ) : null}
                             </td>
-                            <td className="px-0.5 pr-2 py-0.5 text-xs sm:text-sm text-right text-nowrap tabular-nums">
-                              {formatUpdateTime(update.changed_at)}
+                            <td>
+                              <UpdateTime changedAt={update.changed_at} />
                             </td>
                           </tr>
 
                           {hasDescription && expandedUpdates.has(index) ? (
-                            <tr className="bg-neutrals-card_fill_secondary/30">
-                              <td colSpan={2} className="p-0.5 text-xs sm:text-sm text-platinum-gray text-left">
+                            <tr className="bg-inset">
+                              <td colSpan={2} className="text-xs sm:text-sm text-muted text-left">
                                 {(update.description || '').split(/<BR>/i).map((line, lineIndex) => (
                                   <React.Fragment key={lineIndex}>
                                     {lineIndex > 0 && <br />}

@@ -5,9 +5,9 @@ interface CardProps {
   className?: string;
 }
 
-const Card: React.FC<CardProps> = ({ children, className = '' }) => {
+const Card: React.FC<CardProps> = ({ children, className = 'px-(--inset) py-2' }) => {
   return (
-    <div className={`bg-neutrals-card_fill_primary/50 border border-roadmap-border rounded-lg p-3 ${className}`}>
+    <div className={`status-panel ${className}`}>
       {children}
     </div>
   );
