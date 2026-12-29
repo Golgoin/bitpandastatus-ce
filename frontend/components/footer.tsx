@@ -1,4 +1,5 @@
-"use client";
+import Link from 'next/link';
+import { getLegalInfo } from '../lib/legal';
 
 import React from 'react';
 
@@ -25,6 +26,12 @@ const Footer: React.FC = () => {
                     Visit us on GitHub
                 </a>
             </p>
+            {getLegalInfo() && (
+                <nav lang="de" aria-label="Rechtliches" className="flex justify-center gap-5 text-brand underline underline-offset-2">
+                    <Link className="py-2" href="/impressum">Impressum</Link>
+                    <Link className="py-2" href="/datenschutz">Datenschutz</Link>
+                </nav>
+            )}
         </footer>
     );
 };
