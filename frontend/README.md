@@ -17,6 +17,7 @@ The Next.js dashboard for Bitpanda Status Community Edition. See the [monorepo o
 - Supports symbol alias links via `/<symbol>` (redirects to `/?details=<symbol>`).
 - Shows available networks per asset (operational/deposit/withdraw flags + thresholds/fees).
 - Provides SSR metadata and JSON-LD for crawlability.
+- Links to the GitHub repository in the footer, independently of the optional X profile.
 
 ## Stack
 - Next.js (App Router), React, and TypeScript
