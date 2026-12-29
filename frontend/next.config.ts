@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  async redirects() {
+    return [
+      { source: '/impressum', destination: '/legal-notice', permanent: true },
+      { source: '/datenschutz', destination: '/privacy-policy', permanent: true },
+    ];
+  },
   images: {
     remotePatterns: [
       {
