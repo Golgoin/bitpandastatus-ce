@@ -302,7 +302,11 @@ class TelegramBot:
                     if key in ("margin", "max_leverage"):
                         label = "Long margin"
                     elif key in ("margin_enabled", "is_margin_enabled"):
-                        label = "Long margin enabled"
+                        label = "Long Margin"
+                    elif key == "limit_order_enabled":
+                        label = "Limit order"
+                    elif key == "is_fusion_enabled":
+                        label = "Fusion"
 
                 def format_percent(v):
                     if v is None:
@@ -311,7 +315,7 @@ class TelegramBot:
                         return v
                     return f"{v}%"
 
-                if label in ("Long margin", "Short margin"):
+                if key in ("margin", "max_leverage", "short_margin"):
                     icon = f"x{new_val}"
                 elif label == "APY":
                     icon = format_percent(new_val)
@@ -323,7 +327,7 @@ class TelegramBot:
                 if old_val is not None:
                     if label == "APY":
                         icon = f"{format_percent(old_val)} → {format_percent(new_val)}"
-                    if label in ("Long margin", "Short margin"):
+                    if key in ("margin", "max_leverage", "short_margin"):
                         icon = f"x{old_val} → x{new_val}"
 
                 lines.append(f"<b>{label}:</b> {icon}")

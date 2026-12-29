@@ -9,6 +9,7 @@ The Next.js dashboard for Bitpanda Status Community Edition. See the [monorepo o
 ## What It Does
 - Shows grouped asset status tables (buy/sell/withdraw/deposit).
 - Displays capability flags (stakeable %, fusion, limit order, margin). Margin labels explicitly identify Long or Short in asset listings, details and updates; the Margin filter includes assets supporting either direction.
+- Availability updates use the same labels as Telegram: `Limit order:`, `Fusion:`, and `Long Margin:`.
 - Highlights maintenance/new assets in the asset list.
 - Surfaces component update history with pinned active incidents.
 - Supports search and filters with URL-synced state for easy sharing.
