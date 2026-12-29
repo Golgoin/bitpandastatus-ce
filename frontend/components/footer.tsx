@@ -6,14 +6,25 @@ const Footer: React.FC = () => {
     const socialXUrl = process.env.NEXT_PUBLIC_SOCIAL_X_URL;
     const socialXHandle = process.env.NEXT_PUBLIC_SOCIAL_X_HANDLE;
 
-    if (!socialXUrl || !socialXHandle) return null;
-
     return (
-        <footer className="w-full px-3 pb-4 sm:px-4">
-            <div className="text-sm text-center text-ink">
-                Created by{' '}
-                <a className="text-brand hover:underline" href={socialXUrl} target="_blank" rel="noopener noreferrer">{socialXHandle}</a>
-            </div>
+        <footer className="w-full space-y-1 px-3 pb-4 text-center text-sm text-ink sm:px-4">
+            {socialXUrl && socialXHandle && (
+                <p>
+                    Created by{' '}
+                    <a className="text-brand hover:underline" href={socialXUrl} target="_blank" rel="noopener noreferrer">{socialXHandle}</a>
+                </p>
+            )}
+            <p>
+                Want to contribute?{' '}
+                <a
+                    className="text-brand underline underline-offset-2"
+                    href="https://github.com/Golgoin/bitpandastatus-ce"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Visit us on GitHub
+                </a>
+            </p>
         </footer>
     );
 };
