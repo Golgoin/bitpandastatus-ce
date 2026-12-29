@@ -231,7 +231,7 @@ export default async function BitpandaStatusPage(props: {
     : null;
 
   if (!transformed) {
-    return <div className="max-w-4xl mx-auto px-2 py-2 min-[22rem]:px-3 sm:px-4 text-ink">Failed to load data</div>;
+    return <><div className="max-w-4xl mx-auto px-2 py-2 min-[22rem]:px-3 sm:px-4 text-ink">Failed to load data</div><Footer /></>;
   }
 
   // JSON-LD structured data
