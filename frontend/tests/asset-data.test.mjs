@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encodeAssetSettings, decodeAssetSettings } from '../lib/asset-transport.ts';
-import { formatUpdateTime } from '../lib/update-time.ts';
+import { formatUpdateTimeParts, initialUpdateTimeParts } from '../lib/update-time.ts';
 
 import { statusToText } from '../lib/status.ts';
 
@@ -217,7 +217,7 @@ test('update timestamps retain local date and two-digit time formatting', () => 
   for (const value of ['2026-03-29T01:05:00Z', '2026-10-25T02:30:00+02:00', '2026-01-01T00:00:00', 'invalid']) {
     const date = new Date(value);
     const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    assert.equal(formatUpdateTime(value), `${date.toLocaleDateString()} - ${time}`);
+    assert.deepEqual(formatUpdateTimeParts(value), { date: date.toLocaleDateString(), time });
   }
 });
 
@@ -231,4 +231,10 @@ test('normalization orders updates newest first and preserves source order for t
     ],
   });
   assert.deepEqual((await getAssetData()).updates.map(update => update.update_id), [2, 3, 1]);
+});
+
+test('initial update timestamps keep the API offset regardless of browser locale', () => {
+  assert.deepEqual(initialUpdateTimeParts('2026-03-29T01:05:00.123Z'), { date: '2026-03-29', time: '01:05Z' });
+  assert.deepEqual(initialUpdateTimeParts('2026-10-25T02:30:00+02:00'), { date: '2026-10-25', time: '02:30+02:00' });
+  assert.deepEqual(initialUpdateTimeParts('2026-01-01 09:00:00'), { date: '2026-01-01', time: '09:00' });
 });

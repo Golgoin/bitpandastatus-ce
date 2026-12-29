@@ -141,6 +141,11 @@ export const useStatusUrlState = ({ searchParams, onResetPagination }: UseStatus
     commitSearchToUrl('');
   }, [commitSearchToUrl, onResetPagination]);
 
+  const resetFilters = useCallback(() => {
+    onResetPagination();
+    setFilters(INITIAL_FILTERS);
+  }, [onResetPagination]);
+
   const toggleFilter = useCallback((key: keyof Filters) => {
     onResetPagination();
     setFilters(prev => ({ ...prev, [key]: !prev[key] }));
@@ -154,5 +159,6 @@ export const useStatusUrlState = ({ searchParams, onResetPagination }: UseStatus
     clearSearch,
     commitSearchToUrl,
     toggleFilter,
+    resetFilters,
   };
 };

@@ -55,10 +55,9 @@ export default function CoffeePopup() {
 
   return (
     <>
-      {/* Floating Button */}
       <button
         type="button"
-        className="fixed bottom-6 right-6 z-40 cursor-pointer hover:scale-110 transition-transform duration-200"
+        className="mx-auto block min-h-11 max-xl:relative max-xl:bottom-2 cursor-pointer rounded-full transition-transform duration-200 motion-safe:hover:scale-105 xl:fixed xl:bottom-4 xl:right-4 xl:z-40"
         title="Support this project"
         aria-label="Support this project"
         aria-haspopup="dialog"
@@ -69,7 +68,7 @@ export default function CoffeePopup() {
         <Image
           src="/bmc-button.png"
           alt="Support this project"
-          className="h-8 sm:h-12 w-auto shadow-lg rounded-full"
+          className="h-8 sm:h-12 w-auto rounded-full"
           width={172}
           height={48}
         />
@@ -78,7 +77,7 @@ export default function CoffeePopup() {
       {/* Popup Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center backdrop-blur-sm"
+          className="dialog-overlay"
           onClick={closePopup}
         >
           <div
@@ -86,22 +85,22 @@ export default function CoffeePopup() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="coffee-popup-title"
-            className="bg-neutrals-card_fill_primary border border-grass-stain-green/20 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl relative text-platinum-gray"
+            className="dialog-panel relative max-w-md overflow-y-auto p-(--inset) text-muted"
             onClick={(event) => event.stopPropagation()}
           >
             <button
               type="button"
-              className="absolute top-4 right-4 text-platinum-gray hover:text-grass-stain-green transition-colors text-xl cursor-pointer"
+              className="icon-action absolute top-2 right-2 text-xl"
               onClick={closePopup}
               title="Close"
               aria-label="Close support popup"
             >
               &times;
             </button>
-            <h2 id="coffee-popup-title" className="text-2xl font-bold text-grass-stain-green mb-4">
+            <h2 id="coffee-popup-title" className="text-2xl font-bold text-brand mb-3 pr-12">
               Hi there :)
             </h2>
-            <p className="text-sm leading-relaxed mb-6 text-platinum-gray">
+            <p className="text-sm leading-relaxed mb-4 text-muted">
               I hope you enjoy what you see on this page!
               <br />
               <br />
@@ -114,10 +113,10 @@ export default function CoffeePopup() {
             </p>
 
             {process.env.NEXT_PUBLIC_CRYPTO_ADDRESS && (
-              <div className="bg-neutrals-card_fill_secondary rounded-lg p-3 flex items-center justify-center mb-2 border border-white/5 group">
+              <div className="bg-inset rounded-lg flex items-center justify-center border border-edge group">
                 <button
                   type="button"
-                  className="font-mono text-xs text-white group-hover:text-grass-stain-green truncate cursor-pointer"
+                  className="w-full p-3 min-h-11 rounded-lg font-mono text-xs text-ink group-hover:text-brand truncate cursor-pointer"
                   onClick={copyAddress}
                 >
                   {process.env.NEXT_PUBLIC_CRYPTO_ADDRESS}
@@ -126,13 +125,13 @@ export default function CoffeePopup() {
             )}
 
             {showCopySuccess && (
-              <div className="text-xs text-grass-stain-green text-center mb-2">
+              <div className="text-xs text-brand text-center mt-2">
                 Address copied to clipboard!
               </div>
             )}
 
             {process.env.NEXT_PUBLIC_COFFEE_URL && (
-              <div className="bg-neutrals-card_fill_secondary rounded-lg flex items-center justify-center mb-2 border border-white/5">
+              <div className="bg-inset rounded-lg flex items-center justify-center mt-2 border border-edge">
                 <a
                   href={process.env.NEXT_PUBLIC_COFFEE_URL}
                   target="_blank"
@@ -142,7 +141,7 @@ export default function CoffeePopup() {
                   <Image
                     src="/bmc-button.png"
                     alt="Support on external page"
-                    className="h-12 w-auto text-white"
+                    className="h-12 w-auto text-ink"
                     width={172}
                     height={48}
                   />

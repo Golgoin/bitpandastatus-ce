@@ -1,10 +1,12 @@
-import { faCheck, faCircle, faRoadBarrier, faTimes } from '@fortawesome/free-solid-svg-icons';
+import { faArrowTrendDown, faArrowTrendUp, faCheck, faCircle, faRoadBarrier, faTimes } from '@fortawesome/free-solid-svg-icons';
 
 const icons = {
   available: faCheck,
   unavailable: faTimes,
   maintenance: faRoadBarrier,
   complete: faCircle,
+  long: faArrowTrendUp,
+  short: faArrowTrendDown,
 };
 
 // Keep the original Font Awesome geometry in the server HTML, once per icon.

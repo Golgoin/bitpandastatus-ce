@@ -130,6 +130,7 @@ export const useStatusData = ({ data, filters, debouncedSearch }: UseStatusDataP
   }, [data, filters, hasActiveFilters, term]);
 
   return {
+    matchingAssetCount: filteredAssets.length,
     groupedAssets,
     importantUpdates,
   };

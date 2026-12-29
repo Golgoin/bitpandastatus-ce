@@ -95,6 +95,7 @@ export default function BitpandaStatusClient({
   }, []);
 
   const resetPagination = useCallback(() => {
+    setExpandedUpdates(new Set());
     setVisibleUpdatesCount(200);
     setExpandedGroupAssets(new Set());
   }, []);
@@ -107,9 +108,10 @@ export default function BitpandaStatusClient({
     clearSearch,
     commitSearchToUrl,
     toggleFilter,
+    resetFilters,
   } = useStatusUrlState({ searchParams, onResetPagination: resetPagination });
 
-  const { groupedAssets, importantUpdates } = useStatusData({
+  const { groupedAssets, importantUpdates, matchingAssetCount } = useStatusData({
     data,
     filters,
     debouncedSearch,
@@ -276,7 +278,7 @@ export default function BitpandaStatusClient({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-grass-stain-green hover:text-roadmap-upcoming-hover underline"
+          className="text-brand hover:text-ink underline"
         >
           {text}
         </a>
@@ -293,10 +295,10 @@ export default function BitpandaStatusClient({
   }, []);
 
   return (
-    <main className="max-w-4xl mx-auto p-4 space-y-2">
-      <header className="grid grid-cols-1 text-center mb-2">
-        <h1 className="text-2xl sm:text-3xl font-sans text-white">Bitpanda Status</h1>
-        <h2 className="text-lg sm:text-xl font-medium text-grass-stain-green mb-1">Community Edition</h2>
+    <main className="max-w-4xl mx-auto grid grid-cols-1 gap-2 px-2 py-2 min-[22rem]:px-3 sm:px-4">
+      <header className="flex flex-wrap items-center justify-center min-[23rem]:justify-between gap-x-2 py-1">
+        <h1 className="text-2xl sm:text-3xl font-sans text-ink">Bitpanda Status</h1>
+        <h2 className="text-lg sm:text-xl font-medium text-brand">Community Edition</h2>
       </header>
 
       <SearchAndFilters
@@ -307,18 +309,20 @@ export default function BitpandaStatusClient({
         onClearSearch={clearSearch}
         onShareSearch={shareSearch}
         onToggleFilter={toggleFilter}
+        onResetFilters={resetFilters}
+        matchingAssetCount={matchingAssetCount}
       />
 
       {assetNotFoundFeedback ? (
-        <div className="pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-md border border-yellow-300/40 bg-black/85 px-3 py-2 shadow-lg backdrop-blur-sm">
-          <p role="status" aria-live="polite" className="text-xs text-yellow-200">
+        <div className="pointer-events-none fixed left-1/2 top-4 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-lg border border-edge bg-inset px-3 py-2 backdrop-blur-sm">
+          <p role="status" aria-live="polite" className="text-xs text-action">
             {assetNotFoundFeedback}
           </p>
         </div>
       ) : null}
 
       {shareFeedback ? (
-        <p role="status" aria-live="polite" className="text-center text-xs text-grass-stain-green">
+        <p role="status" aria-live="polite" className="text-center text-xs text-brand">
           {shareFeedback}
         </p>
       ) : null}
@@ -334,20 +338,21 @@ export default function BitpandaStatusClient({
 
       <AssetGroupsSection
         groupedAssets={groupedAssets}
+        matchingAssetCount={matchingAssetCount}
         debouncedSearch={debouncedSearch}
         expandedGroupAssets={expandedGroupAssets}
         onExpandGroup={(groupKey) => setExpandedGroupAssets(prev => new Set([...prev, groupKey]))}
         onAssetClick={openAssetDetails}
       />
 
-      <section className="text-center pt-8 pb-4">
-        <p className="text-sm text-platinum-gray">
+      <section className="text-center py-2">
+        <p className="text-sm text-muted">
           Looking for the official Bitpanda status page? Visit{' '}
           <a
             href="https://status.bitpanda.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-grass-stain-green hover:underline font-medium"
+            className="text-brand hover:underline font-medium"
           >
             status.bitpanda.com
           </a>
