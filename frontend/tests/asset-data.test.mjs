@@ -10,7 +10,15 @@ test('margin updates identify the direction even when disabled', () => {
     { key: 'margin', value: 0 },
     { key: 'margin_enabled', value: false },
     { key: 'short_margin', value: 2.5 },
-  ]), 'Long margin: x0\nLong margin enabled: false\nShort margin: x2.5');
+  ]), 'Long margin: x0\nLong Margin: false\nShort margin: x2.5');
+});
+
+test('availability updates use concise labels', () => {
+  assert.equal(statusToText([
+    { key: 'limit_order_enabled', value: true },
+    { key: 'is_fusion_enabled', value: false },
+    { key: 'is_margin_enabled', value: true },
+  ]), 'Limit order: true\nFusion: false\nLong Margin: true');
 });
 
 const feeds = {

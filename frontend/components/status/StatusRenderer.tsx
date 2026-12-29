@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { UpdateStatus, UpdateStatusValue } from '../../lib/api';
-import { formatStatusText, isMarginLeverage, marginStatusLabel } from '../../lib/status';
+import { formatStatusText, isMarginLeverage, updateStatusLabel } from '../../lib/status';
 
 function statusIcon(id: string, label: string, color: string) {
   return (
@@ -106,7 +106,7 @@ export const renderStatusLines = (status: UpdateStatus) => {
       ? `x${line.value}`
       : renderStatusValue(line.value, isMaintenanceLine, line.omitKey && typeof line.value === 'string');
     if (valueNode === null) return null;
-    const label = line.omitKey ? '' : `${marginStatusLabel(line.key) ?? formatStatusText(line.key, true)}: `;
+    const label = line.omitKey ? '' : `${updateStatusLabel(line.key) ?? formatStatusText(line.key, true)}: `;
 
     return (
       <React.Fragment key={`${line.key}-${index}`}>
