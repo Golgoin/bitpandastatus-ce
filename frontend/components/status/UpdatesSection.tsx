@@ -1,5 +1,6 @@
 'use client';
 
+import TelegramLink from '../TelegramLink';
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faClockRotateLeft, faChevronDown, faInfo } from '@fortawesome/free-solid-svg-icons';
@@ -36,6 +37,7 @@ export default function UpdatesSection({
           <div className="flex items-center gap-2 min-w-0 wrap-anywhere grow">
             <span className="text-sm sm:text-base text-ink font-bold">Status Updates</span>
           </div>
+          <TelegramLink placement="updates" />
           <span className="text-muted text-sm group-open:rotate-180 transition-transform"><FontAwesomeIcon icon={faChevronDown} /></span>
         </summary>
 

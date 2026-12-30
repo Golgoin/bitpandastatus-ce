@@ -1,5 +1,6 @@
 'use client';
 
+import TelegramLink from '../TelegramLink';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -468,6 +469,7 @@ export default function AssetDetailsModal({
                 </table>
               )}
             </div>
+            <TelegramLink placement="asset" />
           </section>
         </div>
       </div>
