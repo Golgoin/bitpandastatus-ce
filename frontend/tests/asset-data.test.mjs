@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { encodeAssetSettings, decodeAssetSettings } from '../lib/asset-transport.ts';
-import { formatUpdateTimeParts, initialUpdateTimeParts } from '../lib/update-time.ts';
+import { formatUpdateAge, formatUpdateTimestamp, updateTimestamp } from '../lib/update-time.ts';
 
 import { statusToText } from '../lib/status.ts';
 
@@ -221,14 +221,6 @@ test('asset IDs stay server-side; row keys distinguish duplicates before filteri
   assert.deepEqual(decodeAssetSettings(encodeAssetSettings(refreshed)).map(asset => asset.rowKey), keys);
 });
 
-test('update timestamps retain local date and two-digit time formatting', () => {
-  for (const value of ['2026-03-29T01:05:00Z', '2026-10-25T02:30:00+02:00', '2026-01-01T00:00:00', 'invalid']) {
-    const date = new Date(value);
-    const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    assert.deepEqual(formatUpdateTimeParts(value), { date: date.toLocaleDateString(), time });
-  }
-});
-
 test('normalization orders updates newest first and preserves source order for ties', async (t) => {
   const { getAssetData } = await setup(t, {
     ...feeds,
@@ -241,8 +233,20 @@ test('normalization orders updates newest first and preserves source order for t
   assert.deepEqual((await getAssetData()).updates.map(update => update.update_id), [2, 3, 1]);
 });
 
-test('initial update timestamps keep the API offset regardless of browser locale', () => {
-  assert.deepEqual(initialUpdateTimeParts('2026-03-29T01:05:00.123Z'), { date: '2026-03-29', time: '01:05Z' });
-  assert.deepEqual(initialUpdateTimeParts('2026-10-25T02:30:00+02:00'), { date: '2026-10-25', time: '02:30+02:00' });
-  assert.deepEqual(initialUpdateTimeParts('2026-01-01 09:00:00'), { date: '2026-01-01', time: '09:00' });
+test('ages use completed minutes, hours and days, switching at 1h and 48h', () => {
+  for (const [seconds, age] of [
+    [-1, '<1 min'], [59, '<1 min'], [60, '1 min'], [300, '5 mins'], [3599, '59 mins'],
+    [3600, '1 hr'], [7200, '2 hrs'], [172799, '47 hrs'], [172800, '2 days'], [259200, '3 days'],
+  ]) assert.equal(formatUpdateAge(0, seconds * 1000), age);
+  assert.equal(formatUpdateAge(updateTimestamp('invalid'), 0), '—');
+});
+
+test('update tooltips use local time including seconds and UTC offset', () => {
+  const instant = updateTimestamp('2026-10-25T02:30:45+02:00');
+  assert.equal(instant, Date.parse('2026-10-25T00:30:45Z'));
+  assert.equal(instant, updateTimestamp('2026-10-25 00:30:45'));
+  assert.equal(formatUpdateTimestamp(instant), new Intl.DateTimeFormat(undefined, {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', timeZoneName: 'shortOffset',
+  }).format(instant));
 });
