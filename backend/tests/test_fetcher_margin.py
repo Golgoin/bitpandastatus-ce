@@ -44,7 +44,6 @@ def fetcher(monkeypatch):
     )
     monkeypatch.setattr(fetcher_module, "Database", db)
     monkeypatch.setattr(fetcher_module.config.fetchers, "margin", True)
-    monkeypatch.setattr(fetcher_module.config.fetchers, "margin_short", True)
     instance = BitpandaFetcher()
     instance.broker_api_key = "test-key"
     instance.official_api_session = object()
@@ -264,10 +263,11 @@ async def test_short_margin_change_has_its_own_update_and_notification(fetcher, 
 
 
 @pytest.mark.asyncio
-async def test_short_margin_can_be_disabled_without_disabling_long(fetcher, monkeypatch):
-    monkeypatch.setattr(fetcher_module.config.fetchers, "margin_short", False)
+async def test_margin_disabled_skips_both_directions(fetcher, monkeypatch):
+    monkeypatch.setattr(fetcher_module.config.fetchers, "margin", False)
     fetcher._request_json = AsyncMock()
 
+    await fetcher.fetch_margin()
     await fetcher.fetch_margin_short()
 
     fetcher._request_json.assert_not_called()
@@ -335,3 +335,27 @@ async def test_public_asset_lookup_honors_retry_after(fetcher, monkeypatch):
     assert fetcher._pace_public_read.await_count == 2  # Including the retry.
     assert fetcher._next_public_asset_request >= fetcher_module.time.monotonic() + 2
     fetcher._notify_fetcher_error.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('enabled', [True, False])
+async def test_margin_switch_schedules_both_directions(fetcher, monkeypatch, enabled):
+    import asyncio
+    from config import AppConfig
+
+    settings = AppConfig(fetchers={'margin': enabled, 'margin_short': not enabled},
+                         intervals={'margin': 75})
+    monkeypatch.setattr(fetcher_module, 'config', settings)
+    monkeypatch.setattr(fetcher_module.Database, 'initialize', Mock(), raising=False)
+    monkeypatch.setattr(fetcher_module.aiohttp, 'ClientSession', Mock())
+    monkeypatch.setattr(asyncio, 'sleep', AsyncMock(side_effect=asyncio.CancelledError))
+    fetcher.scheduler = Mock()
+    fetcher.stop = AsyncMock()
+
+    await fetcher.start()
+
+    jobs = fetcher.scheduler.add_job.call_args_list
+    assert len(jobs) == (2 if enabled else 0)
+    if enabled:
+        for job in (fetcher.fetch_margin, fetcher.fetch_margin_short):
+            fetcher.scheduler.add_job.assert_any_call(job, 'interval', seconds=75)
