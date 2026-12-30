@@ -50,7 +50,7 @@ export default function AssetGroupsSection({
                   <span className="text-ink font-bold">{group.typeName}</span>
                   <span className="text-muted">-</span>
                   <span className="text-muted">{group.groupName}</span>
-                  <span className="shrink-0 text-xs font-bold tabular-nums text-count">{formatAssetCount(group.assets.length)}</span>
+                  <span className="section-count">{formatAssetCount(group.assets.length)}</span>
                 </div>
                 <span className="text-muted text-sm group-open:rotate-180 transition-transform"><FontAwesomeIcon icon={faChevronDown} /></span>
               </summary>
