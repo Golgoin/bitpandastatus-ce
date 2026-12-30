@@ -114,7 +114,10 @@ NEXT_PUBLIC_BASE_URL=https://your-site.com
 NEXT_PUBLIC_SITE_NAME=Bitpanda Status - Community Edition
 NEXT_PUBLIC_SOCIAL_X_URL=https://x.com/your-handle
 NEXT_PUBLIC_SOCIAL_X_HANDLE=@your-handle
+NEXT_PUBLIC_TELEGRAM_CHANNEL_URL=
 ```
+
+Set `NEXT_PUBLIC_TELEGRAM_CHANNEL_URL` before building to show a public channel link in Status Updates, asset details and the footer (e.g. `https://t.me/Bitpanda_Status_Golgoin`). Leave it blank to hide the links. This does not enable the backend notifier.
 
 Runtime config in `next.config.ts`:
 - React Compiler enabled

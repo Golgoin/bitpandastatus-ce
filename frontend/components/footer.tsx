@@ -1,3 +1,4 @@
+import TelegramLink from './TelegramLink';
 import { faGithub, faXTwitter } from '@fortawesome/free-brands-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Link from 'next/link';
@@ -17,6 +18,7 @@ export default function Footer() {
           </div>
         )}
         <div className="flex items-center">
+          <TelegramLink placement="footer" />
           {socialXUrl && (
             <a className="icon-action text-lg" href={socialXUrl} target="_blank" rel="noopener noreferrer"
               aria-label={socialXHandle ? `${socialXHandle} on X` : 'X profile'}>

@@ -2,6 +2,7 @@
 
 [![Verify](https://github.com/Golgoin/bitpandastatus-ce/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Golgoin/bitpandastatus-ce/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-dafd22)](LICENSE)
+[![Telegram: Status updates](https://img.shields.io/badge/Telegram-Status_updates-229ED9?logo=telegram&logoColor=white)](https://t.me/Bitpanda_Status_Golgoin)
 
 Check which assets you can buy, sell, deposit or withdraw on Bitpanda. Compare staking rates, see which networks are available and follow changes during maintenance.
 
