@@ -210,7 +210,7 @@ body {
   .asset-table :is(th, td):nth-child(n+3) { @apply text-center; }
   .asset-table td:nth-child(2) .inline-flex { @apply justify-start; }
 
-  /* Keep the timestamp as narrow as its longest line. Other cells can wrap. */
+  /* Keep the age column compact. Other cells can wrap. */
   .updates-table :is(th, td) { @apply wrap-anywhere; }
   .updates-table :is(th, td):last-child:not([colspan]) {
     @apply w-px whitespace-nowrap text-right tabular-nums;

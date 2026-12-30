@@ -45,7 +45,7 @@ export default function UpdatesSection({
               <tr>
                 <th>Asset/Component</th>
                 <th>New Status</th>
-                <th>Changed at</th>
+                <th>Age</th>
               </tr>
             </thead>
             <tbody>

@@ -4,3 +4,31 @@
 *.pem
 *.dump
 *.log
+
+# Local credentials and machine-specific settings
+*.key
+*.p12
+*.pfx
+*.env
+config.local.yaml
+config.local.yml
+
+# Database exports and local state (keep SQL migrations trackable)
+*.sql.gz
+*.backup
+*.pgdump
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Backup files and editor state
+*.bak
+*.old
+*.orig
+*.swp
+*.swo
+.vscode/
+.idea/

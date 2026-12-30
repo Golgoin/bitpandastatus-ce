@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import React, { Suspense } from 'react';
+import { UpdateClock } from '../components/status/UpdateTime';
 import BitpandaStatusClient from './BitpandaStatusClient';
 import { getAssetData, type UpdateLog } from '../lib/api';
 import { encodeAssetSettings } from '../lib/asset-transport';
@@ -11,6 +12,7 @@ import { getSearchParamString } from '../lib/url';
 import Footer from "../components/footer";
 
 export const dynamic = 'force-dynamic';
+const requestTime = React.cache(() => Date.now());
 
 const ASSET_NOT_FOUND_FLASH_ROUTE = '/api/flash-asset-not-found';
 const ASSET_NOT_FOUND_COOKIE = 'bp_asset_not_found';
@@ -110,7 +112,7 @@ const applyUpdatePinning = (updates: UpdateLog[]): UpdateLogWithPin[] => {
     }
   };
 
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const oneHourAgo = new Date(requestTime() - 60 * 60 * 1000);
 
   Object.values(latestMaintenanceByKey).forEach(update => {
     const status = getUpdateStatusToken(update.new_status);
@@ -156,7 +158,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const totalAssets = data?.settings?.length ?? 0;
 
   // Get recent updates (last 24 hours)
-  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const oneDayAgo = new Date(requestTime() - 24 * 60 * 60 * 1000);
   const recentUpdates = data?.updates?.filter(
     u => new Date(u.changed_at) > oneDayAgo
   ).length ?? 0;
@@ -286,11 +288,13 @@ export default async function BitpandaStatusPage(props: {
         </p>
       )}
       <Suspense fallback={<div className="max-w-4xl mx-auto px-2 py-2 min-[22rem]:px-3 sm:px-4 text-ink">Loading...</div>}>
-        <BitpandaStatusClient
-          data={transformed}
-          searchParams={searchParams}
-          assetNotFoundSymbol={assetNotFoundSymbol}
-        />
+        <UpdateClock initialNow={requestTime()}>
+          <BitpandaStatusClient
+            data={transformed}
+            searchParams={searchParams}
+            assetNotFoundSymbol={assetNotFoundSymbol}
+          />
+        </UpdateClock>
         <Footer />
       </Suspense>
     </>

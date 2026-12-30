@@ -370,7 +370,7 @@ export default function AssetDetailsModal({
                   <tbody>
                     {networks.map((network) => (
                       <tr key={network.id} className="hover:bg-inset transition-colors">
-                        <td className="text-ink min-w-[140px]">
+                        <td className="text-ink min-w-24">
                           <div className="flex items-center gap-2">
                             {network.logo_dark ? (
                               <Image
@@ -381,10 +381,7 @@ export default function AssetDetailsModal({
                                 className="rounded-full"
                               />
                             ) : null}
-                            <span className="truncate">{network.name}</span>
-                            {network.is_default ? (
-                              <span className="shrink-0 rounded bg-asset/10 px-1.5 py-0.5 text-xs text-asset">Default</span>
-                            ) : null}
+                            <span className="truncate" title={network.name}>{network.name}</span>
                           </div>
                         </td>
                         <td className="text-center">{formatNetworkSettingValue('is_deposit_allowed', network.is_deposit_allowed)}</td>
@@ -420,7 +417,7 @@ export default function AssetDetailsModal({
                   <thead>
                     <tr>
                       <th>New Status</th>
-                      <th className="text-right">Changed at</th>
+                      <th className="text-right">Age</th>
                     </tr>
                   </thead>
                   <tbody>

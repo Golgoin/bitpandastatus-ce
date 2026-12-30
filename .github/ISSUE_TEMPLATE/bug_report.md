@@ -6,6 +6,8 @@ labels: bug
 assignees: ""
 ---
 
+> Security issue? Email admin@bitpandastatus.info instead of filing a public issue. Remove credentials, webhook URLs and personal data from reports and screenshots.
+
 ## Describe the bug
 A clear and concise description of what the bug is.
 
