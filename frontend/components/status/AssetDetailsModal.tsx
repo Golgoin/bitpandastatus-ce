@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faInfo, faShareNodes, faTimes } from '@fortawesome/free-solid-svg-icons';
 import type { ClientAssetSetting } from '../../lib/asset-transport';
+import { formatAssetCount } from '../../lib/asset-count';
 import type { AssetNetwork } from '../../lib/api';
 import UpdateTime from './UpdateTime';
 import type { UpdateLogWithPin } from '../../lib/contracts';
@@ -278,7 +279,7 @@ export default function AssetDetailsModal({
         <div className={`flex items-start justify-between gap-2 shrink-0 px-(--inset) py-2 wrap-anywhere border-b border-edge ${asset.maintenance ? 'bg-action/5' : ''}`}>
           <div>
             <h2 id="asset-details-title" className="text-xl sm:text-2xl font-bold text-ink">
-              {asset.name} <span className="text-asset">({asset.symbol})</span>
+              <span className="text-muted">{asset.symbol}</span> {asset.name}
               {asset.maintenance ? <span className="ml-2" title="Maintenance">🚧</span> : null}
               {asset.isNew ? <span className="ml-2 text-xs bg-brand/10 text-brand px-1 rounded align-middle" title="New asset">NEW</span> : null}
             </h2>
@@ -345,10 +346,8 @@ export default function AssetDetailsModal({
           {networks.length > 0 ? (
             <section className="border-b border-edge last:border-b-0">
               <div className="panel-heading border-b">
-                <span className="count-badge">
-                  {networks.length}
-                </span>
                 <span className="text-sm sm:text-base text-ink font-bold">Available Networks</span>
+                <span className="section-count">{formatAssetCount(networks.length)}</span>
               </div>
 
               <div className="overflow-x-auto overflow-y-auto max-h-[28vh]">
@@ -403,10 +402,8 @@ export default function AssetDetailsModal({
 
           <section className="border-b border-edge last:border-b-0">
             <div className="panel-heading border-b">
-              <span className="count-badge">
-                {updates.length}
-              </span>
               <span className="text-sm sm:text-base text-ink font-bold">Associated Updates</span>
+              <span className="section-count">{formatAssetCount(updates.length)}</span>
             </div>
 
             <div className="overflow-x-auto overflow-y-auto max-h-[24vh]">

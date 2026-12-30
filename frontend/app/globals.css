@@ -114,8 +114,8 @@ body {
     @apply cursor-pointer list-none select-none transition-colors hover:bg-hover;
   }
 
-  .count-badge {
-    @apply min-w-11 shrink-0 rounded-md bg-asset/10 px-2 py-1 text-center text-xs font-bold text-asset;
+  .section-count {
+    @apply shrink-0 text-xs font-bold tabular-nums text-count;
   }
 
   .dialog-overlay {
