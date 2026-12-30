@@ -2,8 +2,7 @@
 fetchers:
   settings: false
   staking: false
-  margin: false
-  margin_short: false
+  margin: false  # LONG and SHORT
   fusion_api: false
   broker_assets: false
   networks: false

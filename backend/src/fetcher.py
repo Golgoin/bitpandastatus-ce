@@ -128,7 +128,7 @@ class BitpandaFetcher:
             ("settings", self.fetch_settings, config.fetchers.settings, config.intervals.settings),
             ("staking", self.fetch_staking, config.fetchers.staking, config.intervals.staking),
             ("margin", self.fetch_margin, config.fetchers.margin, config.intervals.margin),
-            ("margin_short", self.fetch_margin_short, config.fetchers.margin and config.fetchers.margin_short, config.intervals.margin),
+            ("margin_short", self.fetch_margin_short, config.fetchers.margin, config.intervals.margin),
             ("fusion", self.fetch_fusion, config.fetchers.fusion_api, config.intervals.fusion),
             ("broker_assets", self.fetch_broker_assets, config.fetchers.broker_assets, config.intervals.broker_assets),
             ("networks", self.fetch_networks, config.fetchers.networks, config.intervals.networks),
@@ -734,8 +734,7 @@ class BitpandaFetcher:
             await self._fetch_margin()
 
     async def fetch_margin_short(self):
-        if (config.fetchers.margin and config.fetchers.margin_short
-                and time.monotonic() >= self._short_margin_retry_at):
+        if config.fetchers.margin and time.monotonic() >= self._short_margin_retry_at:
             await self._fetch_margin(short=True)
 
     async def _fetch_margin(self, *, short=False):
