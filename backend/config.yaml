@@ -1,12 +1,13 @@
+# Enable jobs one at a time; see README.md. Keep credentials in the environment.
 fetchers:
-  settings: true
-  staking: true
-  margin: true
-  margin_short: true
-  fusion_api: true
-  broker_assets: true
-  networks: true
-  statuspage_reconciliation: true
+  settings: false
+  staking: false
+  margin: false
+  margin_short: false
+  fusion_api: false
+  broker_assets: false
+  networks: false
+  statuspage_reconciliation: false
 intervals:
   settings: 130
   staking: 300
@@ -16,7 +17,7 @@ intervals:
   networks: 600
   statuspage_reconciliation: 300
 notifications:
-  enabled: true
+  enabled: false
 scheduler:
   max_instances: 1
   coalesce: true
@@ -28,4 +29,4 @@ fetcher_network:
   max_attempts: 2
   backoff_seconds: 1.0
   error_alert_cooldown_seconds: 900
-  recovery_alerts_enabled: true
+  recovery_alerts_enabled: false
