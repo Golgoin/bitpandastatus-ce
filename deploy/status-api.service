@@ -1,0 +1,20 @@
+[Unit]
+Description=Community status API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=status
+Group=status
+WorkingDirectory=/srv/status/current/backend
+EnvironmentFile=/etc/status/backend.env
+Environment=PYTHONPATH=src
+ExecStart=/srv/status/current/backend/.venv/api/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8001 --no-access-log
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

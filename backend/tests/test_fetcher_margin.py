@@ -44,6 +44,7 @@ def fetcher(monkeypatch):
     )
     monkeypatch.setattr(fetcher_module, "Database", db)
     monkeypatch.setattr(fetcher_module.config.fetchers, "margin", True)
+    monkeypatch.setattr(fetcher_module.config.fetchers, "margin_short", True)
     instance = BitpandaFetcher()
     instance.broker_api_key = "test-key"
     instance.official_api_session = object()

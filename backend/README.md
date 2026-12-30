@@ -56,7 +56,19 @@ Run these commands from `backend/`. For local integration use a disposable Postg
    ```
 
 2. Copy [`.env.example`](.env.example) to `.env` and set your development database connection. The app loads `backend/.env`; already-exported variables take precedence. Never copy production credentials into a development checkout.
-3. For local worker runs, set `notifications.enabled: false` in `config.yaml` and disable jobs that require credentials you haven't configured.
+3. Review `config.yaml` before starting workers. Do not commit local overrides. For deployment, keep a separate copy outside Git and install it into each new backend release after tests.
+
+## Enable jobs gradually
+
+**Upgrade note:** the shipped file disables polling, Telegram delivery and recovery alerts. Preserve your existing settings before updating. If you previously relied on implicit defaults for `margin_short` or `recovery_alerts_enabled`, set them explicitly. `scheduler.coalesce: true` combines missed runs and does not enable any job.
+
+The API can run alone, but a fresh database will have no asset data. Set only the desired flags to `true` in `config.yaml`. Restart the affected workers after changes; check `GET /api/status` for successful runs before adding jobs.
+
+1. Set `BITPANDA_API_KEY` (Read), enable `fetchers.broker_assets` and start the fetcher. Verify the catalog via `GET /api/settings` before continuing.
+2. With the same key, add `fetchers.staking`, `fetchers.networks` and `fetchers.margin` individually. `fetchers.margin_short` also requires `fetchers.margin`.
+3. Optional: enable `fetchers.settings` for legacy flags and `fetchers.fusion_api` with a separate read-only `FUSION_API_KEY`.
+4. Independent of asset polling, `fetchers.statuspage_reconciliation` checks public incidents. For standalone component changes, [subscribe to webhooks](#subscribe-to-official-bitpanda-status-webhooks). Leave `WEBHOOK_TOKEN` unset if unused.
+5. Last, configure your Telegram bot and channel. **Review the notification outbox before enabling delivery**: events can be queued while sending is off. Set `notifications.enabled: true` and start the notifier only when ready. Enable `fetcher_network.recovery_alerts_enabled` separately if wanted. Keep delivery off for local testing.
 
 ## Run
 
@@ -77,7 +89,7 @@ PYTHONPATH=src .venv/workers/bin/python src/notifier.py
 
 Follow [CONTRIBUTING.md](../CONTRIBUTING.md) to run the tests in both dependency environments. The suite also checks Statuspage event rollback and retry against a disposable PostgreSQL database in CI. To run those tests locally, set `TEST_DATABASE_DSN` to a disposable database where the test user can create a schema, then run `PYTHONPATH=src python -m pytest -q tests/test_statuspage_event_transactions.py`. These tests skip when the DSN is unset. API startup can create or change tables: do not use a production DB to verify that a candidate starts. For live smoke checks, use existing read-only API endpoints; do not send real webhooks or notifications.
 
-Deploy the API and workers independently and use a new versioned environment for dependency changes. Do not update a running service's environment in place. Keep the API bound to `127.0.0.1:8001` when serving it through the VPS reverse proxy.
+Deploy the API and workers as separate processes from the same backend release and use a new versioned environment for dependency changes. Do not update a running service's environment in place. Keep the API bound to `127.0.0.1:8001` when serving it through the VPS reverse proxy.
 
 ## Subscribe to official Bitpanda status webhooks
 
@@ -126,12 +138,12 @@ The fetcher uses a mix of public and authenticated Bitpanda endpoints:
 
 If you do not provide `BITPANDA_API_KEY`, disable `broker_assets`, `staking`, `margin`, and `networks`. If you do not provide `FUSION_API_KEY`, disable `fusion_api` (see `config.yaml`). Margin and networks use the existing Public API key, not the legacy access token.
 
-**Networks and margin are enabled.** Both jobs look up assets by UUID from the local Broker asset catalog. Run `broker_assets` first to populate it. Margin, networks, staking, and catalog reads share a limit of eight request starts per second, including retries, with a shared cooldown on HTTP 429. Bitpanda's documented ceiling is 50 read requests per second per user; other clients using the same account can still affect that budget.
+**Networks and margin are opt-in.** Both jobs look up assets by UUID from the local Broker asset catalog. Run `broker_assets` first to populate it. Margin, networks, staking, and catalog reads share a limit of eight request starts per second, including retries, with a shared cooldown on HTTP 429. Bitpanda's documented ceiling is 50 read requests per second per user; other clients using the same account can still affect that budget.
 
 Telegram availability updates match the dashboard: `Limit order:`, `Fusion:`, and `Long Margin:`.
 
 - **Margin** stores the highest allowed LONG leverage for the API key's user, preserving fractional maxima. It does not report global or close-only availability. The worker checks for due work every minute: up to 100 supported assets per tick (about every 15 minutes per asset) and up to 10 other assets per tick (about once daily). After a positive maximum drops to zero, LONG and SHORT independently use the active batch for two follow-up checks about 15 minutes apart. Failures do not count; recovery cancels pending rechecks. Two confirmed zeros return the asset to daily discovery. Per-asset timestamps and pending rechecks survive restarts. Failed or malformed lookups leave the last good value intact; confirmed unsupported/not-found or a valid empty list clears it. The first successful observation per asset is silent; later support and maximum changes are grouped and queued for Telegram with explicit Long margin or Short margin labels.
-- **Margin Shorts** (`fetchers.margin_short`, enabled by default when Margin is enabled) use the same endpoint and response schema, with `direction=SHORT`. Until the API key can read Shorts, the worker backs off for five minutes on `422 margin_short_not_supported`, without changing stored values or raising Long health alerts. When available, it polls crypto assets independently (up to 30 active and 10 discovery candidates per tick). The optional `max_short_leverage` in `/api/settings` reports the highest observed SHORT multiplier; `max_leverage` remains LONG. First observations are silent; later changes are identified as `short_margin` in the update feed and Telegram.
+- **Margin Shorts** (`fetchers.margin_short`, opt-in, requires Margin) use the same endpoint and response schema, with `direction=SHORT`. Until the API key can read Shorts, the worker backs off for five minutes on `422 margin_short_not_supported`, without changing stored values or raising Long health alerts. When available, it polls crypto assets independently (up to 30 active and 10 discovery candidates per tick). The optional `max_short_leverage` in `/api/settings` reports the highest observed SHORT multiplier; `max_leverage` remains LONG. First observations are silent; later changes are identified as `short_margin` in the update feed and Telegram.
 - **Networks** use the endpoint's per-network statuses and the fees/minimums already exposed by our API. Existing network IDs and logos are retained when names match (ignoring case and whitespace); new names get stable IDs and no logo. Both `/api/settings` and the `/api/networks` endpoints expose the per-withdrawal and 24-hour caps (`max_withdrawal_amount`, `max_withdrawal_amount_24h`) and `is_default`. Cap strings are denominated in the asset itself: `"0"` means no cap. Unconfigured caps are omitted in `/api/settings` and returned as `null` by `/api/networks`. Other settings fields remain sparse.
 
 Use your own credentials and follow Bitpanda’s terms of service. Avoid sharing tokens in logs or configs.
