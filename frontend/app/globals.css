@@ -155,7 +155,8 @@ body {
 
   /* Keep repeated styles out of the server-rendered rows. */
   .status-table {
-    @apply w-full text-left text-sm text-muted;
+    /* Keep absolutely positioned screen-reader text inside the table's scroll area. */
+    @apply relative w-full text-left text-sm text-muted;
   }
 
   .status-table thead {
